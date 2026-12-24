@@ -4,6 +4,15 @@ import {
   swapCells,
 } from "./board.js";
 import { resolveCascadeSteps } from "./cascade.js";
+import {
+  clearVisualEffects,
+  playFallingParticles,
+  playGameOverEffects,
+  playLevelCompletedEffects,
+  playMatchExplosion,
+  playPowerLightning,
+  playSpawnEffects,
+} from "./effects.js";
 import { attachBoardInput } from "./input.js";
 import { getLevelConfig, levels } from "./levels.js";
 import {
@@ -91,9 +100,10 @@ function refreshBoard() {
 }
 
 function hideResult() {
+  clearVisualEffects();
   elements.resultOverlay.hidden = true;
   elements.resultOverlay.setAttribute("aria-hidden", "true");
-  elements.resultOverlay.classList.remove("is-visible");
+  elements.resultOverlay.classList.remove("is-visible", "is-level-complete", "is-game-over");
 }
 
 /** Load a level's settings and create a fresh board for that attempt. */
@@ -144,6 +154,11 @@ function showLevelResult(completed) {
 
   elements.resultOverlay.hidden = false;
   elements.resultOverlay.setAttribute("aria-hidden", "false");
+  if (completed) {
+    playLevelCompletedEffects(elements.resultOverlay);
+  } else {
+    playGameOverEffects(elements.resultOverlay);
+  }
   window.requestAnimationFrame(() => elements.resultOverlay.classList.add("is-visible"));
   (elements.resultNext.hidden ? elements.resultRetry : elements.resultNext).focus();
 }
@@ -283,6 +298,8 @@ async function trySwap(first, second) {
         elements.status,
         `${matchName} · ${step.matchedCells.length} tiles · +${step.pointsEarned} points${bonusText}`,
       );
+      playMatchExplosion(elements.board, step.matchedCells);
+      if (step.powerfulMatch) playPowerLightning(elements.board, step.matchedCells);
       await wait(matchHighlightTime);
       animateTileRemoval(elements.board, matchedCellKeys);
       await wait(removalAnimationTime);
@@ -291,11 +308,13 @@ async function trySwap(first, second) {
 
     if (step.phase === "gravity") {
       drawBoard({ fallOffsets: getFallOffsets(step.fallingTiles) });
+      playFallingParticles(elements.board, step.fallingTiles);
       await wait(fallAnimationTime);
     }
 
     if (step.phase === "refill") {
       drawBoard({ spawnOffsets: getSpawnOffsets(step.newTiles) });
+      playSpawnEffects(elements.board, step.newTiles);
       await wait(refillAnimationTime);
     }
 

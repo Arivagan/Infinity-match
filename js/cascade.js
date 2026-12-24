@@ -36,6 +36,7 @@ export function* resolveCascadeSteps(board, firstMatches, equipmentCount, random
       phase: "clear",
       cascadeDepth,
       matchedCells,
+      powerfulMatch: matches.length > 1 || matchedCells.length >= 4,
       pointsPerTile,
       pointsEarned: matchedCells.length * pointsPerTile,
     };
