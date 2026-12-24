@@ -5,16 +5,18 @@ export function renderGameBoard(boardElement, board, equipment, options = {}) {
   const {
     selectedCell = null,
     matchedCells = new Set(),
+    clearingCells = new Set(),
     swapOffsets = new Map(),
+    fallOffsets = new Map(),
+    spawnOffsets = new Map(),
     animateTiles = true,
   } = options;
   const cells = document.createDocumentFragment();
 
   board.forEach((row, rowIndex) => {
     row.forEach((equipmentIndex, columnIndex) => {
-      const item = equipment[equipmentIndex];
+      const item = equipmentIndex == null ? null : equipment[equipmentIndex];
       const tile = document.createElement("button");
-      const icon = document.createElement("img");
       const cellKey = `${rowIndex},${columnIndex}`;
       const isSelected =
         selectedCell?.row === rowIndex && selectedCell?.column === columnIndex;
@@ -25,37 +27,60 @@ export function renderGameBoard(boardElement, board, equipment, options = {}) {
       tile.setAttribute("aria-selected", String(isSelected));
       tile.setAttribute(
         "aria-label",
-        `${item.name}, row ${rowIndex + 1}, column ${columnIndex + 1}`,
+        item
+          ? `${item.name}, row ${rowIndex + 1}, column ${columnIndex + 1}`
+          : `Empty cell, row ${rowIndex + 1}, column ${columnIndex + 1}`,
       );
       tile.dataset.row = String(rowIndex);
       tile.dataset.column = String(columnIndex);
-      tile.dataset.equipmentType = String(equipmentIndex);
-      tile.style.setProperty("--tile-glow", item.glow);
+      if (item) {
+        tile.dataset.equipmentType = String(equipmentIndex);
+        tile.style.setProperty("--tile-glow", item.glow);
+      } else {
+        tile.classList.add("is-empty");
+      }
 
       if (isSelected) tile.classList.add("is-selected");
       if (matchedCells.has(cellKey)) tile.classList.add("is-matched");
+      if (clearingCells.has(cellKey)) tile.classList.add("is-clearing");
       if (!animateTiles) tile.classList.add("tile-static");
 
-      const offset = swapOffsets.get(cellKey);
+      const offset = swapOffsets.get(cellKey) ?? fallOffsets.get(cellKey) ?? spawnOffsets.get(cellKey);
       if (offset) {
-        tile.classList.add("is-swapping");
-        tile.style.setProperty("--swap-from-x", `${offset.x}px`);
-        tile.style.setProperty("--swap-from-y", `${offset.y}px`);
+        const isSwap = swapOffsets.has(cellKey);
+        tile.classList.add(isSwap ? "is-swapping" : "is-falling");
+        const variablePrefix = isSwap ? "swap" : "fall";
+        tile.style.setProperty(`--${variablePrefix}-from-x`, `${offset.x}px`);
+        tile.style.setProperty(`--${variablePrefix}-from-y`, `${offset.y}px`);
       }
 
-      icon.src = item.icon;
-      icon.alt = "";
-      icon.draggable = false;
-      icon.width = 72;
-      icon.height = 72;
+      if (item) {
+        const icon = document.createElement("img");
+        icon.src = item.icon;
+        icon.alt = "";
+        icon.draggable = false;
+        icon.width = 72;
+        icon.height = 72;
+        tile.append(icon);
+      }
 
-      tile.append(icon);
       cells.append(tile);
     });
   });
 
   // One render keeps the data-to-screen relationship clear for beginners.
   boardElement.replaceChildren(cells);
+}
+
+/** Begin the disappearing animation on each uniquely matched tile. */
+export function animateTileRemoval(boardElement, matchedCells) {
+  boardElement.querySelectorAll(".tile[data-row][data-column]").forEach((tile) => {
+    const key = `${tile.dataset.row},${tile.dataset.column}`;
+    if (!matchedCells.has(key)) return;
+
+    tile.classList.add("is-clearing");
+    tile.disabled = true;
+  });
 }
 
 /** Update highlights without rebuilding the board or restarting tile animations. */

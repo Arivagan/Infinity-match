@@ -1,16 +1,21 @@
-import { areAdjacent, createBoardWithoutMatches, swapCells } from "./board.js";
+import {
+  areAdjacent,
+  createBoardWithoutMatches,
+  swapCells,
+} from "./board.js";
+import { resolveCascadeSteps } from "./cascade.js";
 import { attachBoardInput } from "./input.js";
 import {
   findMatches,
   findNewMatches,
   getCellKey,
-  getUniqueMatchedCells,
 } from "./matches.js";
 import {
   renderEquipmentLegend,
   renderGameBoard,
   renderStats,
   renderStatus,
+  animateTileRemoval,
   updateBoardHighlights,
 } from "./render.js";
 
@@ -27,7 +32,10 @@ const equipment = [
 const boardSize = 8;
 const startingMoves = 30;
 const swapAnimationTime = 190;
-const matchHighlightTime = 700;
+const matchHighlightTime = 360;
+const removalAnimationTime = 260;
+const fallAnimationTime = 280;
+const refillAnimationTime = 280;
 
 const elements = {
   board: document.querySelector("#game-board"),
@@ -82,13 +90,59 @@ function getSwapOffsets(first, second) {
 
   if (!firstTile || !secondTile) return new Map();
 
-  const firstRect = firstTile.getBoundingClientRect();
-  const secondRect = secondTile.getBoundingClientRect();
-
   return new Map([
-    [getCellKey(first), { x: secondRect.left - firstRect.left, y: secondRect.top - firstRect.top }],
-    [getCellKey(second), { x: firstRect.left - secondRect.left, y: firstRect.top - secondRect.top }],
+    [getCellKey(first), { x: secondTile.offsetLeft - firstTile.offsetLeft, y: secondTile.offsetTop - firstTile.offsetTop }],
+    [getCellKey(second), { x: firstTile.offsetLeft - secondTile.offsetLeft, y: firstTile.offsetTop - secondTile.offsetTop }],
   ]);
+}
+
+/** Calculate starting positions for tiles that will fall into lower cells. */
+function getFallOffsets(fallingTiles) {
+  const offsets = new Map();
+
+  fallingTiles.forEach(({ from, to }) => {
+    const source = elements.board.querySelector(
+      `[data-row="${from.row}"][data-column="${from.column}"]`,
+    );
+    const destination = elements.board.querySelector(
+      `[data-row="${to.row}"][data-column="${to.column}"]`,
+    );
+    if (!source || !destination) return;
+
+    offsets.set(getCellKey(to), {
+      x: source.offsetLeft - destination.offsetLeft,
+      y: source.offsetTop - destination.offsetTop,
+    });
+  });
+
+  return offsets;
+}
+
+/** New tiles start just above the board and fall into the top empty cells. */
+function getSpawnOffsets(newTiles) {
+  const offsets = new Map();
+
+  newTiles.forEach(({ row, column }) => {
+    const destination = elements.board.querySelector(
+      `[data-row="${row}"][data-column="${column}"]`,
+    );
+    const firstRowCell = elements.board.querySelector(
+      `[data-row="0"][data-column="${column}"]`,
+    );
+    const secondRowCell = elements.board.querySelector(
+      `[data-row="1"][data-column="${column}"]`,
+    );
+    if (!destination || !firstRowCell || !secondRowCell) return;
+
+    const rowPitch = secondRowCell.offsetTop - firstRowCell.offsetTop;
+
+    offsets.set(getCellKey({ row, column }), {
+      x: 0,
+      y: -destination.offsetHeight - row * rowPitch,
+    });
+  });
+
+  return offsets;
 }
 
 /** Keep taps from starting another action while the current turn is animating. */
@@ -128,24 +182,54 @@ async function trySwap(first, second) {
     return;
   }
 
-  const matchedCells = getUniqueMatchedCells(newMatches);
-  const matchedCellKeys = new Set(matchedCells.map(getCellKey));
-  const pointsEarned = matchedCells.length * 100;
-
+  // One player swap spends exactly one move, no matter how many cascades follow.
   state.moves -= 1;
-  state.score += pointsEarned;
   renderStats(elements, state);
 
-  // Matched equipment stays on the board in Phase 2; it is only highlighted.
-  drawBoard({ matchedCells: matchedCellKeys });
-  const tileWord = matchedCells.length === 1 ? "tile" : "tiles";
-  renderStatus(elements.status, `${matchedCells.length} matched ${tileWord} · +${pointsEarned} points`);
-  await wait(matchHighlightTime);
+  let cascadeCount = 0;
+  const cascadeSteps = resolveCascadeSteps(state.board, newMatches, equipment.length);
 
-  updateBoardHighlights(elements.board, null);
+  for (const step of cascadeSteps) {
+    if (step.phase === "clear") {
+      const matchedCellKeys = new Set(step.matchedCells.map(getCellKey));
+      state.score += step.pointsEarned;
+      renderStats(elements, state);
+
+      // Show the match first, then animate each unique tile out of the grid.
+      drawBoard({ matchedCells: matchedCellKeys });
+      const matchName = step.cascadeDepth === 0 ? "Match" : `Cascade ${step.cascadeDepth}`;
+      const bonus = step.cascadeDepth * 50;
+      const bonusText = bonus > 0 ? ` · +${bonus} cascade bonus per tile` : "";
+      renderStatus(
+        elements.status,
+        `${matchName} · ${step.matchedCells.length} tiles · +${step.pointsEarned} points${bonusText}`,
+      );
+      await wait(matchHighlightTime);
+      animateTileRemoval(elements.board, matchedCellKeys);
+      await wait(removalAnimationTime);
+      if (step.cascadeDepth > 0) cascadeCount = step.cascadeDepth;
+    }
+
+    if (step.phase === "gravity") {
+      drawBoard({ fallOffsets: getFallOffsets(step.fallingTiles) });
+      await wait(fallAnimationTime);
+    }
+
+    if (step.phase === "refill") {
+      drawBoard({ spawnOffsets: getSpawnOffsets(step.newTiles) });
+      await wait(refillAnimationTime);
+    }
+  }
+
+  // The cascade generator returns only after a full-board scan finds no runs.
   setBusy(false);
   if (state.moves === 0) {
     renderStatus(elements.status, "No moves remain · restart to play again");
+  } else if (cascadeCount > 0) {
+    const cascadeWord = cascadeCount === 1 ? "cascade" : "cascades";
+    renderStatus(elements.status, `Board stable · ${cascadeCount} ${cascadeWord} resolved`);
+  } else {
+    renderStatus(elements.status, "Board stable · match resolved");
   }
 }
 

@@ -43,3 +43,67 @@ export function swapCells(board, first, second) {
   board[first.row][first.column] = board[second.row][second.column];
   board[second.row][second.column] = firstType;
 }
+
+/** Remove every requested position once and leave an empty cell behind. */
+export function removeMatchedCells(board, matchedCells) {
+  const removed = [];
+  const visited = new Set();
+
+  matchedCells.forEach(({ row, column }) => {
+    const key = `${row},${column}`;
+    if (visited.has(key) || board[row]?.[column] == null) return;
+
+    visited.add(key);
+    board[row][column] = null;
+    removed.push({ row, column });
+  });
+
+  return removed;
+}
+
+/** Pack each column downward while keeping the remaining tile order intact. */
+export function applyGravity(board) {
+  const fallingTiles = [];
+  const rowCount = board.length;
+  const columnCount = board[0]?.length ?? 0;
+
+  for (let column = 0; column < columnCount; column += 1) {
+    let destinationRow = rowCount - 1;
+
+    for (let sourceRow = rowCount - 1; sourceRow >= 0; sourceRow -= 1) {
+      const type = board[sourceRow][column];
+      if (type == null) continue;
+
+      if (sourceRow !== destinationRow) {
+        board[destinationRow][column] = type;
+        board[sourceRow][column] = null;
+        fallingTiles.push({
+          type,
+          from: { row: sourceRow, column },
+          to: { row: destinationRow, column },
+        });
+      }
+
+      destinationRow -= 1;
+    }
+  }
+
+  return fallingTiles;
+}
+
+/** Fill empty cells with random equipment from the complete equipment catalog. */
+export function refillBoard(board, equipmentCount, random = Math.random) {
+  const newTiles = [];
+
+  board.forEach((row, rowIndex) => {
+    row.forEach((type, columnIndex) => {
+      if (type != null) return;
+
+      const newType = Math.floor(random() * equipmentCount);
+      board[rowIndex][columnIndex] = newType;
+      newTiles.push({ row: rowIndex, column: columnIndex, type: newType });
+    });
+  });
+
+  return newTiles;
+}
