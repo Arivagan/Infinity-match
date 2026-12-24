@@ -1,25 +1,47 @@
 // Drawing functions only: this file turns game data into visible page elements.
 
-/**
- * Draw the equipment preview as an eight-by-eight grid.
- * Each cell is display-only in Phase 1; input and tile rules come later.
- */
-export function renderGameBoard(boardElement, board, equipment) {
+/** Draw the board and apply optional selection, match, and swap-animation states. */
+export function renderGameBoard(boardElement, board, equipment, options = {}) {
+  const {
+    selectedCell = null,
+    matchedCells = new Set(),
+    swapOffsets = new Map(),
+    animateTiles = true,
+  } = options;
   const cells = document.createDocumentFragment();
 
   board.forEach((row, rowIndex) => {
     row.forEach((equipmentIndex, columnIndex) => {
       const item = equipment[equipmentIndex];
-      const tile = document.createElement("div");
+      const tile = document.createElement("button");
       const icon = document.createElement("img");
+      const cellKey = `${rowIndex},${columnIndex}`;
+      const isSelected =
+        selectedCell?.row === rowIndex && selectedCell?.column === columnIndex;
 
+      tile.type = "button";
       tile.className = "tile";
       tile.setAttribute("role", "gridcell");
+      tile.setAttribute("aria-selected", String(isSelected));
       tile.setAttribute(
         "aria-label",
         `${item.name}, row ${rowIndex + 1}, column ${columnIndex + 1}`,
       );
+      tile.dataset.row = String(rowIndex);
+      tile.dataset.column = String(columnIndex);
+      tile.dataset.equipmentType = String(equipmentIndex);
       tile.style.setProperty("--tile-glow", item.glow);
+
+      if (isSelected) tile.classList.add("is-selected");
+      if (matchedCells.has(cellKey)) tile.classList.add("is-matched");
+      if (!animateTiles) tile.classList.add("tile-static");
+
+      const offset = swapOffsets.get(cellKey);
+      if (offset) {
+        tile.classList.add("is-swapping");
+        tile.style.setProperty("--swap-from-x", `${offset.x}px`);
+        tile.style.setProperty("--swap-from-y", `${offset.y}px`);
+      }
 
       icon.src = item.icon;
       icon.alt = "";
@@ -32,8 +54,22 @@ export function renderGameBoard(boardElement, board, equipment) {
     });
   });
 
-  // Replacing all cells keeps this first-phase renderer easy to follow.
+  // One render keeps the data-to-screen relationship clear for beginners.
   boardElement.replaceChildren(cells);
+}
+
+/** Update highlights without rebuilding the board or restarting tile animations. */
+export function updateBoardHighlights(boardElement, selectedCell, matchedCells = new Set()) {
+  boardElement.querySelectorAll(".tile[data-row][data-column]").forEach((tile) => {
+    const row = Number(tile.dataset.row);
+    const column = Number(tile.dataset.column);
+    const isSelected = selectedCell?.row === row && selectedCell?.column === column;
+    const isMatched = matchedCells.has(`${row},${column}`);
+
+    tile.classList.toggle("is-selected", isSelected);
+    tile.classList.toggle("is-matched", isMatched);
+    tile.setAttribute("aria-selected", String(isSelected));
+  });
 }
 
 /** Add the six equipment names and icons to the loadout panel. */

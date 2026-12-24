@@ -1,4 +1,18 @@
-import { renderEquipmentLegend, renderGameBoard, renderStats, renderStatus } from "./render.js";
+import { areAdjacent, createBoardWithoutMatches, swapCells } from "./board.js";
+import { attachBoardInput } from "./input.js";
+import {
+  findMatches,
+  findNewMatches,
+  getCellKey,
+  getUniqueMatchedCells,
+} from "./matches.js";
+import {
+  renderEquipmentLegend,
+  renderGameBoard,
+  renderStats,
+  renderStatus,
+  updateBoardHighlights,
+} from "./render.js";
 
 // The equipment catalog is local to the project; no network calls are needed.
 const equipment = [
@@ -11,6 +25,10 @@ const equipment = [
 ];
 
 const boardSize = 8;
+const startingMoves = 30;
+const swapAnimationTime = 190;
+const matchHighlightTime = 700;
+
 const elements = {
   board: document.querySelector("#game-board"),
   legend: document.querySelector("#equipment-legend"),
@@ -28,47 +46,175 @@ const elements = {
 const state = {
   board: [],
   score: 0,
-  moves: 30,
+  moves: startingMoves,
   level: 1,
   targetScore: 1500,
   started: false,
+  isBusy: false,
+  selectedCell: null,
 };
 
-/** Build a new board by randomly choosing one of the six equipment types. */
-function createRandomBoard() {
-  return Array.from({ length: boardSize }, () =>
-    Array.from({ length: boardSize }, () => Math.floor(Math.random() * equipment.length)),
-  );
-}
-
-/** Draw the whole preview and its HUD after a board reset. */
+/** Draw a fresh, match-free board and reset its selection. */
 function refreshBoard() {
-  state.board = createRandomBoard();
+  state.board = createBoardWithoutMatches(boardSize, equipment.length);
+  state.selectedCell = null;
   renderGameBoard(elements.board, state.board, equipment);
   renderStats(elements, state);
 }
 
-/** Start the preview session without enabling puzzle interactions yet. */
+/** Draw board changes while keeping selection and animation options in one place. */
+function drawBoard(options = {}) {
+  renderGameBoard(elements.board, state.board, equipment, {
+    selectedCell: state.selectedCell,
+    animateTiles: false,
+    ...options,
+  });
+}
+
+/** Find how far each swapped tile should travel from its old screen position. */
+function getSwapOffsets(first, second) {
+  const firstTile = elements.board.querySelector(
+    `[data-row="${first.row}"][data-column="${first.column}"]`,
+  );
+  const secondTile = elements.board.querySelector(
+    `[data-row="${second.row}"][data-column="${second.column}"]`,
+  );
+
+  if (!firstTile || !secondTile) return new Map();
+
+  const firstRect = firstTile.getBoundingClientRect();
+  const secondRect = secondTile.getBoundingClientRect();
+
+  return new Map([
+    [getCellKey(first), { x: secondRect.left - firstRect.left, y: secondRect.top - firstRect.top }],
+    [getCellKey(second), { x: firstRect.left - secondRect.left, y: firstRect.top - secondRect.top }],
+  ]);
+}
+
+/** Keep taps from starting another action while the current turn is animating. */
+function setBusy(isBusy) {
+  state.isBusy = isBusy;
+  elements.board.setAttribute("aria-busy", String(isBusy));
+  elements.startButton.disabled = isBusy;
+  elements.restartButton.disabled = isBusy;
+}
+
+function wait(milliseconds) {
+  return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+}
+
+/** Select one tile, reverse a failed swap, or score a newly created match. */
+async function trySwap(first, second) {
+  setBusy(true);
+
+  const matchesBeforeSwap = findMatches(state.board);
+  const swapOffsets = getSwapOffsets(first, second);
+  swapCells(state.board, first, second);
+
+  const matchesAfterSwap = findMatches(state.board);
+  const newMatches = findNewMatches(matchesBeforeSwap, matchesAfterSwap, [first, second]);
+
+  // The moved icons travel into their new cells before the result is shown.
+  drawBoard({ swapOffsets });
+  await wait(swapAnimationTime);
+
+  if (newMatches.length === 0) {
+    // An invalid swap returns to the exact board arrangement it started from.
+    swapCells(state.board, first, second);
+    drawBoard({ swapOffsets: getSwapOffsets(first, second) });
+    await wait(swapAnimationTime);
+    setBusy(false);
+    renderStatus(elements.status, "No new match · swap reversed · move not used");
+    return;
+  }
+
+  const matchedCells = getUniqueMatchedCells(newMatches);
+  const matchedCellKeys = new Set(matchedCells.map(getCellKey));
+  const pointsEarned = matchedCells.length * 100;
+
+  state.moves -= 1;
+  state.score += pointsEarned;
+  renderStats(elements, state);
+
+  // Matched equipment stays on the board in Phase 2; it is only highlighted.
+  drawBoard({ matchedCells: matchedCellKeys });
+  const tileWord = matchedCells.length === 1 ? "tile" : "tiles";
+  renderStatus(elements.status, `${matchedCells.length} matched ${tileWord} · +${pointsEarned} points`);
+  await wait(matchHighlightTime);
+
+  updateBoardHighlights(elements.board, null);
+  setBusy(false);
+  if (state.moves === 0) {
+    renderStatus(elements.status, "No moves remain · restart to play again");
+  }
+}
+
+function selectCell(cell) {
+  state.selectedCell = cell;
+  updateBoardHighlights(elements.board, state.selectedCell);
+  renderStatus(elements.status, `Selected row ${cell.row + 1}, column ${cell.column + 1} · choose a neighbor`);
+}
+
+/** A non-neighbor click selects a new tile and never changes the board. */
+function handleTileActivation(cell) {
+  if (state.isBusy) return;
+
+  if (!state.started) {
+    renderStatus(elements.status, "Press Start Game to activate the board");
+    return;
+  }
+
+  if (state.moves <= 0) {
+    renderStatus(elements.status, "No moves remain · restart to play again");
+    return;
+  }
+
+  if (!state.selectedCell) {
+    selectCell(cell);
+    return;
+  }
+
+  const first = state.selectedCell;
+  if (first.row === cell.row && first.column === cell.column) {
+    state.selectedCell = null;
+    updateBoardHighlights(elements.board, null);
+    renderStatus(elements.status, "Selection cleared · choose a tile");
+    return;
+  }
+
+  if (!areAdjacent(first, cell)) {
+    selectCell(cell);
+    return;
+  }
+
+  state.selectedCell = null;
+  updateBoardHighlights(elements.board, null);
+  void trySwap(first, cell);
+}
+
 function startGame() {
+  if (state.isBusy) return;
   state.started = true;
-  renderStatus(elements.status, "Mission started · board controls arrive in Phase 2");
   elements.startButton.setAttribute("aria-pressed", "true");
+  renderStatus(elements.status, "Mission active · select a tile to begin");
 }
 
-/** Reset the visible stats and make a fresh randomized equipment layout. */
 function restartGame() {
+  if (state.isBusy) return;
+
   state.score = 0;
-  state.moves = 30;
+  state.moves = startingMoves;
   state.level = 1;
-  state.started = false;
+  state.started = true;
   refreshBoard();
-  renderStatus(elements.status, "Mission reset · a fresh board is ready");
-  elements.startButton.setAttribute("aria-pressed", "false");
+  elements.startButton.setAttribute("aria-pressed", "true");
+  renderStatus(elements.status, "Mission reset · select a tile to begin");
 }
 
-// Draw the first board as soon as the browser has loaded this module.
+// Load the board and legend, then listen once on the board for all tile clicks.
 renderEquipmentLegend(elements.legend, equipment);
 refreshBoard();
+attachBoardInput(elements.board, handleTileActivation);
 
 elements.startButton.addEventListener("click", startGame);
 elements.restartButton.addEventListener("click", restartGame);
