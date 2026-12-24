@@ -243,10 +243,8 @@ function selectCell(cell) {
 function handleTileActivation(cell) {
   if (state.isBusy) return;
 
-  if (!state.started) {
-    renderStatus(elements.status, "Press Start Game to activate the board");
-    return;
-  }
+  // The first tile click starts play and still counts as the first selection.
+  if (!state.started) startGame();
 
   if (state.moves <= 0) {
     renderStatus(elements.status, "No moves remain · restart to play again");
