@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Infinity Match — a futuristic equipment matching game."
+    />
+    <meta name="theme-color" content="#080b18" />
+    <title>Infinity Match | Mission Control</title>
+    <link rel="stylesheet" href="./css/styles.css" />
+    <script type="module" src="./js/main.js"></script>
+  </head>
+  <body>
+    <div class="universe" aria-hidden="true"></div>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#main" aria-label="Infinity Match home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 48 48" fill="none">
+              <path d="M8 24c0-7.2 5.8-13 13-13 5.9 0 10.8 4 12.4 9.4" />
+              <path d="M40 24c0 7.2-5.8 13-13 13-5.9 0-10.8-4-12.4-9.4" />
+              <path d="M15 24c0-3.9 3.1-7 7-7 4.1 0 7.5 3.1 9 7 1.5 3.9 4.9 7 9 7" />
+              <path d="M33 24c0 3.9-3.1 7-7 7-4.1 0-7.5-3.1-9-7-1.5-3.9-4.9-7-9-7" />
+            </svg>
+          </span>
+          <span class="brand-name">INFINITY<span>MATCH</span></span>
+        </a>
+
+        <div class="topbar-center" aria-label="Game status">
+          <span class="status-light"></span>
+          <span>MISSION CONTROL</span>
+          <span class="status-divider">/</span>
+          <span class="status-muted">SECTOR 07</span>
+        </div>
+
+        <div class="pilot-chip" aria-label="Pilot profile">
+          <span class="pilot-avatar" aria-hidden="true">P</span>
+          <span class="pilot-name">PILOT</span>
+          <span class="pilot-rank">LVL 01</span>
+        </div>
+      </header>
+
+      <main id="main">
+        <section class="intro" aria-labelledby="page-title">
+          <div class="intro-copy">
+            <p class="eyebrow"><span></span> EQUIPMENT PROTOCOL · 001</p>
+            <h1 id="page-title">Assemble your <em> arsenal.</em></h1>
+            <p class="intro-description">
+              Align advanced gear. Charge the core. Protect the frontier.
+            </p>
+          </div>
+          <div class="build-badge">
+            <span class="build-icon" aria-hidden="true">✦</span>
+            <span><strong>TRAINING SIMULATION</strong><small>BOARD SYSTEM ONLINE</small></span>
+          </div>
+        </section>
+
+        <div class="game-layout">
+          <section class="board-panel panel" aria-labelledby="board-heading">
+            <div class="panel-heading board-heading">
+              <div>
+                <p class="panel-kicker">TACTICAL GRID <span>·</span> 08 × 08</p>
+                <h2 id="board-heading">Equipment bay</h2>
+              </div>
+              <div class="board-live"><span></span> GRID ACTIVE</div>
+            </div>
+
+            <div class="board-surround">
+              <span class="corner corner-tl" aria-hidden="true"></span>
+              <span class="corner corner-tr" aria-hidden="true"></span>
+              <span class="corner corner-bl" aria-hidden="true"></span>
+              <span class="corner corner-br" aria-hidden="true"></span>
+              <div
+                class="game-board"
+                id="game-board"
+                role="grid"
+                aria-label="Randomized 8 by 8 equipment board preview"
+                aria-describedby="board-note"
+              ></div>
+            </div>
+
+            <div class="board-caption">
+              <span class="caption-symbol" aria-hidden="true">⌁</span>
+              <p id="board-note">Equipment preview <span>·</span> controls unlock in the next phase</p>
+              <span class="caption-coordinate">X 08 <b>/</b> Y 08</span>
+            </div>
+          </section>
+
+          <aside class="mission-column" aria-label="Mission information">
+            <section class="stats-grid" aria-label="Mission statistics">
+              <div class="stat-card stat-score panel">
+                <div class="stat-topline"><span class="stat-icon score-icon" aria-hidden="true">✧</span><span>YOUR SCORE</span></div>
+                <p class="stat-value" id="score-value">000000</p>
+                <span class="stat-caption">TOTAL POINTS</span>
+              </div>
+              <div class="stat-card stat-moves panel">
+                <div class="stat-topline"><span class="stat-icon move-icon" aria-hidden="true">↗</span><span>MOVES LEFT</span></div>
+                <p class="stat-value" id="moves-value">30</p>
+                <span class="stat-caption">THIS MISSION</span>
+              </div>
+              <div class="stat-card stat-level panel">
+                <div class="stat-topline"><span class="stat-icon level-icon" aria-hidden="true">◇</span><span>CURRENT LEVEL</span></div>
+                <p class="stat-value level-value" id="level-value">01</p>
+                <span class="stat-caption">FRONTIER OUTPOST</span>
+              </div>
+              <div class="stat-card stat-target panel">
+                <div class="stat-topline"><span class="stat-icon target-icon" aria-hidden="true">◎</span><span>TARGET SCORE</span></div>
+                <p class="stat-value" id="target-value">001500</p>
+                <span class="stat-caption">MISSION OBJECTIVE</span>
+              </div>
+            </section>
+
+            <section class="mission-card panel" aria-labelledby="mission-heading">
+              <div class="mission-card-heading">
+                <div>
+                  <p class="panel-kicker">MISSION BRIEF</p>
+                  <h2 id="mission-heading">First contact</h2>
+                </div>
+                <span class="mission-number">01</span>
+              </div>
+              <p class="mission-copy">Gear up and prepare to defend the edge of known space.</p>
+              <div class="objective-row">
+                <span class="objective-mark" aria-hidden="true">◎</span>
+                <span>REACH TARGET SCORE</span>
+                <strong>1,500</strong>
+              </div>
+              <div class="progress-track" role="progressbar" aria-label="Mission score progress" aria-valuemin="0" aria-valuemax="1500" aria-valuenow="0">
+                <span class="progress-fill" id="score-progress"></span>
+              </div>
+              <div class="progress-label"><span>0 POINTS</span><span>1,500 POINTS</span></div>
+
+              <div class="mission-status" id="game-status" role="status" aria-live="polite">
+                <span class="status-pulse" aria-hidden="true"></span>
+                Preview ready · awaiting pilot
+              </div>
+
+              <div class="mission-actions">
+                <button class="button button-primary" id="start-game" type="button">
+                  <span class="button-symbol" aria-hidden="true">▶</span>
+                  <span>Start game</span>
+                  <span class="button-arrow" aria-hidden="true">↗</span>
+                </button>
+                <button class="button button-secondary" id="restart-game" type="button">
+                  <span class="restart-symbol" aria-hidden="true">↻</span>
+                  <span>Restart</span>
+                </button>
+              </div>
+            </section>
+
+            <section class="equipment-legend panel" aria-labelledby="legend-heading">
+              <div class="legend-heading-row">
+                <h2 id="legend-heading">Loadout</h2>
+                <span>06 ITEMS</span>
+              </div>
+              <div class="legend-items" id="equipment-legend"></div>
+            </section>
+          </aside>
+        </div>
+      </main>
+
+      <footer class="footer">
+        <span><i></i> INFINITY DEFENSE INITIATIVE</span>
+        <span>SIMULATION BUILD <b>01.00</b></span>
+        <span>LOCAL SYSTEMS <b>SECURE</b></span>
+      </footer>
+    </div>
+  </body>
+</html>

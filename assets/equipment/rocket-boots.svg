@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none">
+  <title>Rocket Boots</title>
+  <defs>
+    <linearGradient id="boot" x1="26" y1="20" x2="67" y2="71" gradientUnits="userSpaceOnUse"><stop stop-color="#FFC2D0"/><stop offset=".48" stop-color="#F06E9B"/><stop offset="1" stop-color="#814C9C"/></linearGradient>
+    <linearGradient id="flame" x1="44" y1="54" x2="47" y2="83" gradientUnits="userSpaceOnUse"><stop stop-color="#F4FFFF"/><stop offset=".4" stop-color="#69DEFF"/><stop offset="1" stop-color="#8C75FF" stop-opacity="0"/></linearGradient>
+    <filter id="blur" x="15" y="10" width="66" height="78" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="6"/></filter>
+  </defs>
+  <path d="M27 25c3-5 9-7 16-5l8 2 6 10-4 20-9 8-20-3-4-10 4-13 3-9Z" fill="#FF83AD" fill-opacity=".2" filter="url(#blur)"/>
+  <path d="m23 23 10-7 12 3 4 10-4 15-9 8-17-4-3-8 4-17 3 0Z" fill="url(#boot)" stroke="#FFD6E0" stroke-width="2" stroke-linejoin="round"/>
+  <path d="m49 34 10-7 12 3 4 10-4 15-9 8-17-4-3-8 4-17 3 0Z" fill="url(#boot)" stroke="#FFD6E0" stroke-width="2" stroke-linejoin="round"/>
+  <path d="m20 48 14 3-2 8-15-3m28-4 14 3-2 8-15-3" fill="#26305C" stroke="#B8D2FF" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="m21 58-4 16 8-6 3 13 7-17m12-2-4 15 8-6 3 13 7-17" fill="url(#flame)" stroke="#91EFFF" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="m26 28 12 2m14 8 12 2M27 40l8 2m14 10 8 2" stroke="#FFEAF0" stroke-width="2" stroke-linecap="round"/>
+  <path d="m29 18-1-5m37 17 4-4" stroke="#FFD88E" stroke-width="2" stroke-linecap="round"/>
+</svg>

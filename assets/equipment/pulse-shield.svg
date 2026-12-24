@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none">
+  <title>Pulse Shield</title>
+  <defs>
+    <linearGradient id="shield" x1="27" y1="17" x2="69" y2="78" gradientUnits="userSpaceOnUse"><stop stop-color="#C7F3FF"/><stop offset=".45" stop-color="#5799FF"/><stop offset="1" stop-color="#45388E"/></linearGradient>
+    <linearGradient id="inner" x1="35" y1="27" x2="61" y2="68" gradientUnits="userSpaceOnUse"><stop stop-color="#284A98"/><stop offset="1" stop-color="#111C46"/></linearGradient>
+    <filter id="blur" x="14" y="10" width="68" height="78" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="6"/></filter>
+  </defs>
+  <path d="M48 15c11 8 20 9 29 10v24c0 17-11 27-29 34C30 76 19 66 19 49V25c9-1 18-2 29-10Z" fill="#649AFF" fill-opacity=".24" filter="url(#blur)"/>
+  <path d="M48 14c10 7 19 9 29 10v24c0 17-11 27-29 34C30 75 19 65 19 48V24c10-1 19-3 29-10Z" fill="url(#shield)" fill-opacity=".88" stroke="#C1F2FF" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M48 24c7 5 13 6 20 7v17c0 12-7 19-20 25-13-6-20-13-20-25V31c7-1 13-2 20-7Z" fill="url(#inner)" stroke="#91C7FF" stroke-opacity=".8" stroke-width="1.5"/>
+  <path d="m48 32 4 10 10 6-10 4-4 10-4-10-10-4 10-6 4-10Z" fill="#96F2FF" fill-opacity=".9" stroke="#E3FFFF" stroke-width="1.5" stroke-linejoin="round"/>
+  <circle cx="48" cy="48" r="3" fill="#FFF3C5"/><path d="M25 26 19 21m52 5 6-5M30 68l-4 5m40-5 4 5" stroke="#75DFFF" stroke-width="2" stroke-linecap="round"/>
+</svg>

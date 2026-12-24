@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none">
+  <title>Plasma Visor</title>
+  <defs>
+    <linearGradient id="frame" x1="20" y1="29" x2="76" y2="68" gradientUnits="userSpaceOnUse"><stop stop-color="#F2B8FF"/><stop offset=".5" stop-color="#9875FF"/><stop offset="1" stop-color="#4C65C9"/></linearGradient>
+    <linearGradient id="lens" x1="27" y1="35" x2="68" y2="60" gradientUnits="userSpaceOnUse"><stop stop-color="#51ECFF"/><stop offset=".52" stop-color="#9878FF"/><stop offset="1" stop-color="#FC8CFF"/></linearGradient>
+    <filter id="blur" x="12" y="17" width="72" height="63" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="6"/></filter>
+  </defs>
+  <path d="M19 43c3-14 14-21 29-21s26 7 29 21l-7 22-22 11-22-11-7-22Z" fill="#9A70FF" fill-opacity=".24" filter="url(#blur)"/>
+  <path d="m18 41 9-10c5-5 12-7 21-7s16 2 21 7l9 10-7 22-23 12-23-12-7-22Z" fill="url(#frame)" fill-opacity=".9" stroke="#E9D6FF" stroke-width="2" stroke-linejoin="round"/>
+  <path d="m27 40 8-7c3-2 8-3 13-3s10 1 13 3l8 7-4 14-17 8-17-8-4-14Z" fill="#132044" stroke="#D1B0FF" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="m30 42 7-5h22l7 5-3 9-15 7-15-7-3-9Z" fill="url(#lens)" fill-opacity=".82" stroke="#A8F6FF" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M36 44h9m6 0h9M44 58l4 3 4-3M25 43l-8-1m54 1 8-1" stroke="#E7FEFF" stroke-width="2" stroke-linecap="round"/>
+  <path d="m38 39 4 4m17-4-4 4" stroke="#FFF" stroke-opacity=".7" stroke-width="1.5" stroke-linecap="round"/>
+</svg>

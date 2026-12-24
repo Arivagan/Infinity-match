@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none">
+  <title>Energy Core</title>
+  <defs>
+    <radialGradient id="core" cx="0" cy="0" r="1" gradientTransform="matrix(21 28 -26 19 41 34)" gradientUnits="userSpaceOnUse"><stop stop-color="#D5FFF4"/><stop offset=".35" stop-color="#5AF5D0"/><stop offset="1" stop-color="#2486B1"/></radialGradient>
+    <linearGradient id="ring" x1="19" y1="31" x2="76" y2="65" gradientUnits="userSpaceOnUse"><stop stop-color="#B1FFF2"/><stop offset=".52" stop-color="#50D6E8"/><stop offset="1" stop-color="#9987FF"/></linearGradient>
+    <filter id="blur" x="8" y="9" width="80" height="80" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="7"/></filter>
+  </defs>
+  <circle cx="48" cy="49" r="26" fill="#50FFD6" fill-opacity=".34" filter="url(#blur)"/>
+  <ellipse cx="48" cy="48" rx="34" ry="16" transform="rotate(-35 48 48)" stroke="url(#ring)" stroke-width="2"/>
+  <ellipse cx="48" cy="48" rx="34" ry="16" transform="rotate(35 48 48)" stroke="#8E9CFF" stroke-opacity=".7" stroke-width="1.5"/>
+  <circle cx="48" cy="48" r="19" fill="#102C49" stroke="#A7FFF0" stroke-width="2"/>
+  <circle cx="48" cy="48" r="14" fill="url(#core)"/>
+  <path d="m49 31-11 19h9l-2 15 14-23h-9l-1-11Z" fill="#E9FFF7" stroke="#FFF" stroke-width="1.2" stroke-linejoin="round"/>
+  <circle cx="18" cy="48" r="3" fill="#99F7FF"/><circle cx="77" cy="32" r="2.5" fill="#D0B4FF"/><circle cx="69" cy="75" r="2" fill="#8EFFE2"/>
+</svg>
