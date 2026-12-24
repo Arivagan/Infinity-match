@@ -11,6 +11,7 @@
     <title>Infinity Match | Mission Control</title>
     <link rel="stylesheet" href="./css/styles.css" />
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/auth-ui.js"></script>
   </head>
   <body>
     <div class="universe" aria-hidden="true"></div>
@@ -89,6 +90,43 @@
           </section>
 
           <aside class="mission-column" aria-label="Mission information">
+            <section class="pilot-access panel" id="pilot-access" aria-labelledby="pilot-access-heading" aria-busy="true">
+              <div class="pilot-access-heading">
+                <div>
+                  <p class="panel-kicker">COMMANDER IDENTITY</p>
+                  <h2 id="pilot-access-heading">Pilot Access</h2>
+                </div>
+                <span class="auth-state" id="auth-state">CHECKING</span>
+              </div>
+
+              <div class="auth-signed-out" id="auth-signed-out" hidden>
+                <p class="pilot-access-copy">Connect your Google account to identify your pilot profile.</p>
+                <button class="button button-primary google-sign-in" id="google-sign-in" type="button">
+                  <span class="google-mark" aria-hidden="true">G</span>
+                  <span id="google-button-label">Sign in with Google</span>
+                  <span class="button-arrow" aria-hidden="true">↗</span>
+                </button>
+              </div>
+
+              <div class="auth-signed-in" id="auth-signed-in" hidden>
+                <div class="auth-profile">
+                  <span class="auth-avatar-fallback" id="auth-avatar-fallback" aria-hidden="true">P</span>
+                  <img class="auth-photo" id="auth-photo" alt="" referrerpolicy="no-referrer" hidden />
+                  <div class="auth-profile-meta">
+                    <strong id="auth-display-name">Google player</strong>
+                    <span>AUTHENTICATED PILOT</span>
+                  </div>
+                </div>
+                <div class="auth-player-id">
+                  <span>FIREBASE PLAYER ID</span>
+                  <code id="auth-uid"></code>
+                </div>
+                <button class="button button-secondary auth-sign-out" id="google-sign-out" type="button">Sign out</button>
+              </div>
+
+              <p class="auth-message" id="auth-message" role="status" aria-live="polite">Checking pilot session…</p>
+            </section>
+
             <section class="stats-grid" aria-label="Mission statistics">
               <div class="stat-card stat-score panel">
                 <div class="stat-topline"><span class="stat-icon score-icon" aria-hidden="true">✧</span><span>YOUR SCORE</span></div>
