@@ -16,6 +16,10 @@ import {
 import { attachBoardInput } from "./input.js";
 import { getLevelConfig, levels } from "./levels.js";
 import {
+  normalizePlayerProgress,
+  savePlayerProgress,
+} from "./player-data.js";
+import {
   findMatches,
   findNewMatches,
   getCellKey,
@@ -45,6 +49,8 @@ const matchHighlightTime = 360;
 const removalAnimationTime = 260;
 const fallAnimationTime = 280;
 const refillAnimationTime = 280;
+const progressSaveDelay = 500;
+const resultSaveDelay = 2300;
 
 const elements = {
   board: document.querySelector("#game-board"),
@@ -85,11 +91,19 @@ const state = {
   targetScore: firstLevel.targetScore,
   levelConfig: firstLevel,
   unlockedLevel: 1,
+  highestScore: 0,
+  completedLevels: [],
   started: false,
   isFinished: false,
   isBusy: false,
   selectedCell: null,
 };
+
+let cloudPlayerUid = null;
+let pendingPlayerProfile = null;
+let pendingProgressSave = null;
+let progressSaveTimer = null;
+let progressSaveInFlight = false;
 
 /** Draw a fresh, match-free board and reset its selection. */
 function refreshBoard() {
@@ -98,6 +112,165 @@ function refreshBoard() {
   renderGameBoard(elements.board, state.board, equipment);
   renderStats(elements, state);
 }
+
+function publishCloudSaveStatus(uid, status) {
+  window.dispatchEvent(new CustomEvent("infinity:cloud-save-status", {
+    detail: { uid, status },
+  }));
+}
+
+function getProgressSnapshot() {
+  state.highestScore = Math.max(state.highestScore, state.score);
+  const completedLevels = [...new Set(state.completedLevels)]
+    .sort((first, second) => first - second);
+  const completedAndUnlockedLevel = state.isFinished && state.score >= state.targetScore
+    ? Math.min(levels.length, state.level + 1)
+    : state.level;
+
+  return {
+    currentLevel: completedAndUnlockedLevel,
+    highestScore: state.highestScore,
+    completedLevels,
+    unlockedLevel: state.unlockedLevel,
+  };
+}
+
+function scheduleProgressSave() {
+  if (!cloudPlayerUid || !pendingProgressSave || state.isBusy) return;
+  window.clearTimeout(progressSaveTimer);
+  progressSaveTimer = window.setTimeout(() => {
+    progressSaveTimer = null;
+    void flushProgressSave();
+  }, state.isFinished ? resultSaveDelay : progressSaveDelay);
+}
+
+function queueProgressSave() {
+  if (!cloudPlayerUid || state.isBusy) return;
+
+  pendingProgressSave = {
+    uid: cloudPlayerUid,
+    progress: getProgressSnapshot(),
+  };
+  scheduleProgressSave();
+}
+
+async function flushProgressSave() {
+  if (
+    !pendingProgressSave ||
+    !cloudPlayerUid ||
+    pendingProgressSave.uid !== cloudPlayerUid ||
+    state.isBusy ||
+    progressSaveInFlight
+  ) return;
+
+  const request = pendingProgressSave;
+  pendingProgressSave = null;
+  progressSaveInFlight = true;
+  let waitForReconnect = false;
+  publishCloudSaveStatus(request.uid, "saving");
+
+  try {
+    const savedProgress = await savePlayerProgress(request.uid, request.progress);
+    if (cloudPlayerUid === request.uid) {
+      state.highestScore = Math.max(state.highestScore, savedProgress.highestScore);
+      state.unlockedLevel = Math.max(state.unlockedLevel, savedProgress.unlockedLevel);
+      state.completedLevels = [...new Set([
+        ...state.completedLevels,
+        ...savedProgress.completedLevels,
+      ])].sort((first, second) => first - second);
+      publishCloudSaveStatus(request.uid, "saved");
+    }
+  } catch (error) {
+    if (cloudPlayerUid === request.uid) {
+      const isOffline = !navigator.onLine ||
+        error?.code === "unavailable" ||
+        error?.code === "deadline-exceeded";
+
+      if (isOffline) {
+        // Keep only the newest stable snapshot in memory until the network returns.
+        if (!pendingProgressSave || pendingProgressSave.uid !== request.uid) {
+          pendingProgressSave = request;
+        }
+        waitForReconnect = true;
+        publishCloudSaveStatus(request.uid, "offline");
+      } else if (error?.code === "player/not-found") {
+        cloudPlayerUid = null;
+        pendingProgressSave = null;
+        publishCloudSaveStatus(request.uid, "error");
+      } else {
+        publishCloudSaveStatus(request.uid, "error");
+      }
+    }
+  } finally {
+    progressSaveInFlight = false;
+    if (pendingProgressSave && navigator.onLine && !waitForReconnect) scheduleProgressSave();
+  }
+}
+
+function clearPendingProgressSave() {
+  window.clearTimeout(progressSaveTimer);
+  progressSaveTimer = null;
+  pendingProgressSave = null;
+}
+
+/** Apply a loaded account save only when the board is not resolving a turn. */
+function applyPendingPlayerProfile() {
+  if (!pendingPlayerProfile || state.isBusy) return false;
+
+  const { uid, progress } = pendingPlayerProfile;
+  pendingPlayerProfile = null;
+  clearPendingProgressSave();
+  cloudPlayerUid = uid;
+
+  const restored = normalizePlayerProgress(progress);
+  const levelConfig = getLevelConfig(restored.currentLevel) ?? getLevelConfig(1);
+  state.level = levelConfig.number;
+  state.levelConfig = levelConfig;
+  state.targetScore = levelConfig.targetScore;
+  state.score = 0;
+  state.moves = levelConfig.moves;
+  state.highestScore = restored.highestScore;
+  state.completedLevels = restored.completedLevels;
+  state.unlockedLevel = restored.unlockedLevel;
+  state.started = false;
+  state.isFinished = false;
+  state.selectedCell = null;
+
+  elements.startButton.setAttribute("aria-pressed", "false");
+  hideResult();
+  refreshBoard();
+  renderStatus(
+    elements.status,
+    `Saved progress restored · Level ${levelConfig.number} · ${levelConfig.difficulty}`,
+  );
+  return true;
+}
+
+window.addEventListener("infinity:player-profile-ready", (event) => {
+  const { uid, progress } = event.detail ?? {};
+  if (!uid || !progress) return;
+
+  pendingPlayerProfile = { uid, progress };
+  applyPendingPlayerProfile();
+});
+
+window.addEventListener("infinity:player-profile-unavailable", (event) => {
+  if (event.detail?.loading) return;
+
+  cloudPlayerUid = null;
+  pendingPlayerProfile = null;
+  clearPendingProgressSave();
+});
+
+window.addEventListener("infinity:player-signed-out", () => {
+  cloudPlayerUid = null;
+  pendingPlayerProfile = null;
+  clearPendingProgressSave();
+});
+
+window.addEventListener("online", () => {
+  if (pendingProgressSave) scheduleProgressSave();
+});
 
 function hideResult() {
   clearVisualEffects();
@@ -128,6 +301,7 @@ function startLevel(levelNumber) {
     `Level ${levelConfig.number} · ${levelConfig.difficulty} · ${levelConfig.moves} moves`,
   );
   elements.board.querySelector(".tile")?.focus();
+  queueProgressSave();
   return true;
 }
 
@@ -140,6 +314,9 @@ function showLevelResult(completed) {
   elements.resultNext.hidden = !completed || state.level >= levels.length;
 
   if (completed) {
+    state.completedLevels = [...new Set([...state.completedLevels, state.level])]
+      .sort((first, second) => first - second);
+    state.highestScore = Math.max(state.highestScore, state.score);
     state.unlockedLevel = Math.max(state.unlockedLevel, Math.min(state.level + 1, levels.length));
     elements.resultKicker.textContent = state.level === levels.length ? "ALL OPERATIONS COMPLETE" : "MISSION COMPLETE";
     elements.resultTitle.textContent = state.level === levels.length ? "All Levels Complete" : "Level Completed";
@@ -244,6 +421,7 @@ function setBusy(isBusy) {
   elements.board.setAttribute("aria-busy", String(isBusy));
   elements.startButton.disabled = isBusy;
   elements.restartButton.disabled = isBusy;
+  if (!isBusy && pendingProgressSave) scheduleProgressSave();
 }
 
 function wait(milliseconds) {
@@ -271,6 +449,7 @@ async function trySwap(first, second) {
     drawBoard({ swapOffsets: getSwapOffsets(first, second) });
     await wait(swapAnimationTime);
     setBusy(false);
+    if (applyPendingPlayerProfile()) return;
     renderStatus(elements.status, "No new match · swap reversed · move not used");
     return;
   }
@@ -326,8 +505,10 @@ async function trySwap(first, second) {
 
   // The generator stops after a stable scan or its safety fallback.
   setBusy(false);
+  if (applyPendingPlayerProfile()) return;
   if (state.score >= state.targetScore) {
     showLevelResult(true);
+    queueProgressSave();
     return;
   }
 
@@ -392,6 +573,7 @@ function startGame() {
     elements.status,
     `Level ${state.level} active · ${state.levelConfig.difficulty} · ${state.moves} moves`,
   );
+  queueProgressSave();
 }
 
 function restartGame() {
