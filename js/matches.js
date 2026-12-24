@@ -155,6 +155,58 @@ export function findNewMatches(previousMatches, currentMatches, swappedCells) {
   });
 }
 
+/** Return every adjacent swap that creates at least one new match. */
+export function findValidSwaps(board, obstacles = null) {
+  const validSwaps = [];
+  const previousMatches = findMatches(board, obstacles);
+  const rowCount = board.length;
+  const columnCount = board[0]?.length ?? 0;
+  const directions = [[0, 1], [1, 0]];
+
+  for (let row = 0; row < rowCount; row += 1) {
+    for (let column = 0; column < columnCount; column += 1) {
+      if (board[row][column] == null || obstacles?.[row]?.[column]) continue;
+
+      for (const [rowOffset, columnOffset] of directions) {
+        const nextRow = row + rowOffset;
+        const nextColumn = column + columnOffset;
+        if (
+          nextRow >= rowCount ||
+          nextColumn >= columnCount ||
+          board[nextRow][nextColumn] == null ||
+          obstacles?.[nextRow]?.[nextColumn]
+        ) continue;
+
+        const firstType = board[row][column];
+        const secondType = board[nextRow][nextColumn];
+        board[row][column] = board[nextRow][nextColumn];
+        board[nextRow][nextColumn] = firstType;
+        const createdMatches = findNewMatches(
+          previousMatches,
+          findMatches(board, obstacles),
+          [{ row, column }, { row: nextRow, column: nextColumn }],
+        );
+        board[nextRow][nextColumn] = board[row][column];
+        board[row][column] = firstType;
+
+        if (createdMatches.length > 0) {
+          validSwaps.push({
+            first: { row, column },
+            second: { row: nextRow, column: nextColumn },
+          });
+        }
+      }
+    }
+  }
+
+  return validSwaps;
+}
+
+/** Check whether a stable board offers at least one legal match-making swap. */
+export function hasValidMove(board, obstacles = null) {
+  return findValidSwaps(board, obstacles).length > 0;
+}
+
 /** Return each matched board position once, including crossing matches. */
 export function getUniqueMatchedCells(matches) {
   const uniqueCells = new Map();

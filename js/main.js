@@ -1,6 +1,7 @@
 import {
   areAdjacent,
   createBoardWithoutMatches,
+  shuffleBoard,
   swapCells,
 } from "./board.js";
 import { resolveCascadeSteps } from "./cascade.js";
@@ -35,6 +36,7 @@ import {
 import {
   findMatches,
   findNewMatches,
+  hasValidMove,
   getCellKey,
 } from "./matches.js";
 import {
@@ -596,9 +598,20 @@ async function trySwap(first, second) {
   }
 
   // The generator stops after a stable scan or its safety fallback.
+  const challengeOutcome = getChallengeOutcome(state.levelConfig, state);
+  let boardWasRecovered = false;
+  if (challengeOutcome === "playing" && !hasValidMove(state.board, state.obstacles)) {
+    const shuffled = shuffleBoard(state.board, state.obstacles, state.markedCells);
+    if (shuffled) {
+      state.board = shuffled.board;
+      state.markedCells = shuffled.markedCells;
+      drawBoard();
+      boardWasRecovered = true;
+    }
+  }
+
   setBusy(false);
   if (applyPendingPlayerProfile()) return;
-  const challengeOutcome = getChallengeOutcome(state.levelConfig, state);
   if (challengeOutcome === "complete") {
     showLevelResult(true);
     queueProgressSave();
@@ -609,6 +622,8 @@ async function trySwap(first, second) {
     showLevelResult(false);
   } else if (cascadeLimitReached) {
     renderStatus(elements.status, "Cascade limit reached · board stabilized");
+  } else if (boardWasRecovered) {
+    renderStatus(elements.status, "Board stable · no valid swaps · equipment reshuffled");
   } else if (cascadeCount > 0) {
     const cascadeWord = cascadeCount === 1 ? "cascade" : "cascades";
     renderStatus(elements.status, `Board stable · ${cascadeCount} ${cascadeWord} resolved`);
