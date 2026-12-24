@@ -5,6 +5,7 @@ import {
 } from "./board.js";
 import { resolveCascadeSteps } from "./cascade.js";
 import { attachBoardInput } from "./input.js";
+import { getLevelConfig, levels } from "./levels.js";
 import {
   findMatches,
   findNewMatches,
@@ -30,7 +31,6 @@ const equipment = [
 ];
 
 const boardSize = 8;
-const startingMoves = 30;
 const swapAnimationTime = 190;
 const matchHighlightTime = 360;
 const removalAnimationTime = 260;
@@ -43,21 +43,41 @@ const elements = {
   score: document.querySelector("#score-value"),
   moves: document.querySelector("#moves-value"),
   level: document.querySelector("#level-value"),
+  levelDifficulty: document.querySelector("#level-difficulty"),
+  pilotLevel: document.querySelector("#pilot-level"),
+  missionHeading: document.querySelector("#mission-heading"),
+  missionNumber: document.querySelector("#mission-number"),
+  missionTarget: document.querySelector("#mission-target"),
   target: document.querySelector("#target-value"),
   progress: document.querySelector("#score-progress"),
   progressBar: document.querySelector(".progress-track"),
+  progressCurrent: document.querySelector("#progress-current"),
+  progressTarget: document.querySelector("#progress-target"),
   status: document.querySelector("#game-status"),
   startButton: document.querySelector("#start-game"),
   restartButton: document.querySelector("#restart-game"),
+  resultOverlay: document.querySelector("#result-overlay"),
+  resultKicker: document.querySelector("#result-kicker"),
+  resultTitle: document.querySelector("#result-title"),
+  resultMessage: document.querySelector("#result-message"),
+  resultLevel: document.querySelector("#result-level"),
+  resultScore: document.querySelector("#result-score"),
+  resultRetry: document.querySelector("#result-retry"),
+  resultNext: document.querySelector("#result-next"),
 };
 
+const firstLevel = getLevelConfig(1);
+const numberFormatter = new Intl.NumberFormat("en-US");
 const state = {
   board: [],
   score: 0,
-  moves: startingMoves,
-  level: 1,
-  targetScore: 1500,
+  moves: firstLevel.moves,
+  level: firstLevel.number,
+  targetScore: firstLevel.targetScore,
+  levelConfig: firstLevel,
+  unlockedLevel: 1,
   started: false,
+  isFinished: false,
   isBusy: false,
   selectedCell: null,
 };
@@ -68,6 +88,64 @@ function refreshBoard() {
   state.selectedCell = null;
   renderGameBoard(elements.board, state.board, equipment);
   renderStats(elements, state);
+}
+
+function hideResult() {
+  elements.resultOverlay.hidden = true;
+  elements.resultOverlay.setAttribute("aria-hidden", "true");
+  elements.resultOverlay.classList.remove("is-visible");
+}
+
+/** Load a level's settings and create a fresh board for that attempt. */
+function startLevel(levelNumber) {
+  const levelConfig = getLevelConfig(levelNumber);
+  if (!levelConfig || levelNumber > state.unlockedLevel) return false;
+
+  state.level = levelConfig.number;
+  state.levelConfig = levelConfig;
+  state.targetScore = levelConfig.targetScore;
+  state.score = 0;
+  state.moves = levelConfig.moves;
+  state.started = true;
+  state.isFinished = false;
+  state.selectedCell = null;
+
+  elements.startButton.setAttribute("aria-pressed", "true");
+  hideResult();
+  refreshBoard();
+  renderStatus(
+    elements.status,
+    `Level ${levelConfig.number} · ${levelConfig.difficulty} · ${levelConfig.moves} moves`,
+  );
+  elements.board.querySelector(".tile")?.focus();
+  return true;
+}
+
+/** Show the result after the board has finished resolving all cascades. */
+function showLevelResult(completed) {
+  state.isFinished = true;
+  elements.resultLevel.textContent = `${String(state.level).padStart(2, "0")} · ${state.levelConfig.difficulty}`;
+  elements.resultScore.textContent = String(state.score).padStart(6, "0");
+  elements.resultRetry.textContent = state.level === levels.length ? "Replay level" : "Retry level";
+  elements.resultNext.hidden = !completed || state.level >= levels.length;
+
+  if (completed) {
+    state.unlockedLevel = Math.max(state.unlockedLevel, Math.min(state.level + 1, levels.length));
+    elements.resultKicker.textContent = state.level === levels.length ? "ALL OPERATIONS COMPLETE" : "MISSION COMPLETE";
+    elements.resultTitle.textContent = state.level === levels.length ? "All Levels Complete" : "Level Completed";
+    elements.resultMessage.textContent = state.level === levels.length
+      ? `You cleared all ${levels.length} levels. Replay this level whenever you are ready.`
+      : `Level ${state.levelConfig.number} · ${state.levelConfig.difficulty} is complete. Level ${state.level + 1} is now unlocked.`;
+  } else {
+    elements.resultKicker.textContent = "MISSION ENDED";
+    elements.resultTitle.textContent = "Game Over";
+    elements.resultMessage.textContent = `You reached ${numberFormatter.format(state.score)} of ${numberFormatter.format(state.targetScore)} points. Retry Level ${state.level} with ${state.levelConfig.moves} moves.`;
+  }
+
+  elements.resultOverlay.hidden = false;
+  elements.resultOverlay.setAttribute("aria-hidden", "false");
+  window.requestAnimationFrame(() => elements.resultOverlay.classList.add("is-visible"));
+  (elements.resultNext.hidden ? elements.resultRetry : elements.resultNext).focus();
 }
 
 /** Draw board changes while keeping selection and animation options in one place. */
@@ -229,8 +307,13 @@ async function trySwap(first, second) {
 
   // The generator stops after a stable scan or its safety fallback.
   setBusy(false);
+  if (state.score >= state.targetScore) {
+    showLevelResult(true);
+    return;
+  }
+
   if (state.moves === 0) {
-    renderStatus(elements.status, "No moves remain · restart to play again");
+    showLevelResult(false);
   } else if (cascadeLimitReached) {
     renderStatus(elements.status, "Cascade limit reached · board stabilized");
   } else if (cascadeCount > 0) {
@@ -249,7 +332,7 @@ function selectCell(cell) {
 
 /** A non-neighbor click selects a new tile and never changes the board. */
 function handleTileActivation(cell) {
-  if (state.isBusy) return;
+  if (state.isBusy || state.isFinished) return;
 
   // The first tile click starts play and still counts as the first selection.
   if (!state.started) startGame();
@@ -283,22 +366,23 @@ function handleTileActivation(cell) {
 }
 
 function startGame() {
-  if (state.isBusy) return;
+  if (state.isBusy || state.isFinished) return;
   state.started = true;
   elements.startButton.setAttribute("aria-pressed", "true");
-  renderStatus(elements.status, "Mission active · select a tile to begin");
+  renderStatus(
+    elements.status,
+    `Level ${state.level} active · ${state.levelConfig.difficulty} · ${state.moves} moves`,
+  );
 }
 
 function restartGame() {
   if (state.isBusy) return;
+  startLevel(state.level);
+}
 
-  state.score = 0;
-  state.moves = startingMoves;
-  state.level = 1;
-  state.started = true;
-  refreshBoard();
-  elements.startButton.setAttribute("aria-pressed", "true");
-  renderStatus(elements.status, "Mission reset · select a tile to begin");
+function nextLevel() {
+  if (state.isBusy) return;
+  startLevel(state.level + 1);
 }
 
 // Load the board and legend, then listen once on the board for all tile clicks.
@@ -308,3 +392,5 @@ attachBoardInput(elements.board, handleTileActivation);
 
 elements.startButton.addEventListener("click", startGame);
 elements.restartButton.addEventListener("click", restartGame);
+elements.resultRetry.addEventListener("click", restartGame);
+elements.resultNext.addEventListener("click", nextLevel);

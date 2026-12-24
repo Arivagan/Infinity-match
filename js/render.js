@@ -126,10 +126,19 @@ export function renderStats(elements, state) {
   elements.moves.textContent = String(state.moves);
   elements.level.textContent = String(state.level).padStart(2, "0");
   elements.target.textContent = String(state.targetScore).padStart(6, "0");
+  elements.levelDifficulty.textContent = `${state.levelConfig.difficulty.toUpperCase()} · ${state.levelConfig.moves} MOVES`;
+  elements.pilotLevel.textContent = `LVL ${String(state.level).padStart(2, "0")}`;
+  elements.missionHeading.textContent = `Level ${String(state.level).padStart(2, "0")} · ${state.levelConfig.difficulty}`;
+  elements.missionNumber.textContent = String(state.level).padStart(2, "0");
+  elements.missionTarget.textContent = state.targetScore.toLocaleString("en-US");
+  elements.progressCurrent.textContent = `${state.score.toLocaleString("en-US")} POINTS`;
+  elements.progressTarget.textContent = `${state.targetScore.toLocaleString("en-US")} POINTS`;
 
-  const progress = Math.min(state.score / state.targetScore, 1) * 100;
+  const progressValue = Math.min(state.score, state.targetScore);
+  const progress = (progressValue / state.targetScore) * 100;
   elements.progress.style.width = `${progress}%`;
-  elements.progressBar.setAttribute("aria-valuenow", String(state.score));
+  elements.progressBar.setAttribute("aria-valuenow", String(progressValue));
+  elements.progressBar.setAttribute("aria-valuemax", String(state.targetScore));
 }
 
 /** Show a short, screen-reader-friendly status message. */

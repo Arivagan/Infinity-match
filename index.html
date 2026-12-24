@@ -38,7 +38,7 @@
         <div class="pilot-chip" aria-label="Pilot profile">
           <span class="pilot-avatar" aria-hidden="true">P</span>
           <span class="pilot-name">PILOT</span>
-          <span class="pilot-rank">LVL 01</span>
+          <span class="pilot-rank" id="pilot-level">LVL 01</span>
         </div>
       </header>
 
@@ -76,7 +76,7 @@
                 class="game-board"
                 id="game-board"
                 role="grid"
-                aria-label="Randomized 8 by 8 equipment board preview"
+                aria-label="Randomized 8 by 8 equipment board"
                 aria-describedby="board-note"
               ></div>
             </div>
@@ -97,13 +97,13 @@
               </div>
               <div class="stat-card stat-moves panel">
                 <div class="stat-topline"><span class="stat-icon move-icon" aria-hidden="true">↗</span><span>MOVES LEFT</span></div>
-                <p class="stat-value" id="moves-value">30</p>
-                <span class="stat-caption">THIS MISSION</span>
+                <p class="stat-value" id="moves-value">15</p>
+                <span class="stat-caption">MOVES REMAINING</span>
               </div>
               <div class="stat-card stat-level panel">
                 <div class="stat-topline"><span class="stat-icon level-icon" aria-hidden="true">◇</span><span>CURRENT LEVEL</span></div>
                 <p class="stat-value level-value" id="level-value">01</p>
-                <span class="stat-caption">FRONTIER OUTPOST</span>
+                <span class="stat-caption" id="level-difficulty">EASY · 15 MOVES</span>
               </div>
               <div class="stat-card stat-target panel">
                 <div class="stat-topline"><span class="stat-icon target-icon" aria-hidden="true">◎</span><span>TARGET SCORE</span></div>
@@ -116,24 +116,24 @@
               <div class="mission-card-heading">
                 <div>
                   <p class="panel-kicker">MISSION BRIEF</p>
-                  <h2 id="mission-heading">First contact</h2>
+                  <h2 id="mission-heading">Level 01 · Easy</h2>
                 </div>
-                <span class="mission-number">01</span>
+                <span class="mission-number" id="mission-number">01</span>
               </div>
-              <p class="mission-copy">Gear up and prepare to defend the edge of known space.</p>
+              <p class="mission-copy" id="mission-copy">Match equipment and reach the target before your moves run out.</p>
               <div class="objective-row">
                 <span class="objective-mark" aria-hidden="true">◎</span>
                 <span>REACH TARGET SCORE</span>
-                <strong>1,500</strong>
+                <strong id="mission-target">1,500</strong>
               </div>
-              <div class="progress-track" role="progressbar" aria-label="Mission score progress" aria-valuemin="0" aria-valuemax="1500" aria-valuenow="0">
+              <div class="progress-track" role="progressbar" aria-label="Level score progress" aria-valuemin="0" aria-valuemax="1500" aria-valuenow="0">
                 <span class="progress-fill" id="score-progress"></span>
               </div>
-              <div class="progress-label"><span>0 POINTS</span><span>1,500 POINTS</span></div>
+              <div class="progress-label"><span id="progress-current">0 POINTS</span><span id="progress-target">1,500 POINTS</span></div>
 
               <div class="mission-status" id="game-status" role="status" aria-live="polite">
                 <span class="status-pulse" aria-hidden="true"></span>
-                Preview ready · awaiting pilot
+                Level 01 ready · 15 moves available
               </div>
 
               <div class="mission-actions">
@@ -144,7 +144,7 @@
                 </button>
                 <button class="button button-secondary" id="restart-game" type="button">
                   <span class="restart-symbol" aria-hidden="true">↻</span>
-                  <span>Restart</span>
+                  <span>Retry level</span>
                 </button>
               </div>
             </section>
@@ -159,6 +159,29 @@
           </aside>
         </div>
       </main>
+
+      <div class="result-overlay" id="result-overlay" hidden aria-hidden="true">
+        <section
+          class="result-card"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="result-title"
+          aria-describedby="result-message"
+        >
+          <span class="result-symbol" aria-hidden="true">✦</span>
+          <p class="result-kicker" id="result-kicker">MISSION RESULT</p>
+          <h2 id="result-title">Level Completed</h2>
+          <p class="result-message" id="result-message">Your equipment team secured the objective.</p>
+          <div class="result-summary">
+            <div><span>LEVEL</span><strong id="result-level">01</strong></div>
+            <div><span>FINAL SCORE</span><strong id="result-score">000000</strong></div>
+          </div>
+          <div class="result-actions">
+            <button class="button button-secondary" id="result-retry" type="button">Retry level</button>
+            <button class="button button-primary" id="result-next" type="button">Next level <span aria-hidden="true">↗</span></button>
+          </div>
+        </section>
+      </div>
 
       <footer class="footer">
         <span><i></i> INFINITY DEFENSE INITIATIVE</span>

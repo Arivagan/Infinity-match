@@ -293,3 +293,106 @@ h1 em { color: #9b9eff; font-style: normal; text-shadow: 0 0 24px rgba(139, 125,
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---------- Clearer type and level result screens ---------- */
+body { font-family: "Bahnschrift", "Aptos", "Segoe UI", "Trebuchet MS", sans-serif; font-size: clamp(0.95rem, 1.05vw, 1.08rem); }
+.brand-name { font-size: clamp(0.82rem, 1vw, 1rem); }
+.brand-name span { font-size: clamp(0.64rem, 0.75vw, 0.74rem); }
+.topbar-center { font-size: clamp(0.7rem, 0.82vw, 0.82rem); }
+.pilot-name { font-size: clamp(0.72rem, 0.82vw, 0.82rem); }
+.pilot-rank { font-size: clamp(0.65rem, 0.75vw, 0.74rem); }
+.eyebrow, .panel-kicker { font-size: clamp(0.7rem, 0.82vw, 0.82rem); }
+h1 { font-size: clamp(2rem, 4vw, 3.25rem); }
+.intro-description { font-size: clamp(0.92rem, 1.05vw, 1.08rem); line-height: 1.5; }
+.build-badge strong { font-size: clamp(0.68rem, 0.75vw, 0.76rem); }
+.build-badge small { font-size: clamp(0.62rem, 0.68vw, 0.7rem); }
+.panel-heading h2, .mission-card h2 { font-size: clamp(1.15rem, 1.35vw, 1.4rem); }
+.board-live { font-size: clamp(0.68rem, 0.75vw, 0.76rem); }
+.board-caption p { font-size: clamp(0.78rem, 0.9vw, 0.92rem); line-height: 1.35; }
+.caption-coordinate { font-size: clamp(0.65rem, 0.72vw, 0.74rem); }
+.stat-card { padding: clamp(13px, 1.3vw, 18px); }
+.stat-topline { font-size: clamp(0.68rem, 0.78vw, 0.8rem); letter-spacing: 0.08em; }
+.stat-icon { width: 24px; height: 24px; font-size: 1rem; }
+.stat-value { margin: 12px 0 5px; font-size: clamp(1.85rem, 2.7vw, 2.5rem); font-weight: 750; }
+.stat-caption { color: #9ba8c6; font-size: clamp(0.65rem, 0.72vw, 0.74rem); letter-spacing: 0.08em; }
+.mission-number { font-size: clamp(2rem, 2.4vw, 2.5rem); }
+.mission-copy { max-width: 34rem; margin: 12px 0 17px; color: #b0bad2; font-size: clamp(0.86rem, 0.95vw, 0.98rem); line-height: 1.6; }
+.objective-row { font-size: clamp(0.7rem, 0.78vw, 0.8rem); line-height: 1.35; }
+.objective-row strong { font-size: clamp(0.9rem, 1vw, 1rem); }
+.progress-track { height: 7px; margin-top: 12px; }
+.progress-label { margin-top: 7px; color: #9aa7c4; font-size: clamp(0.65rem, 0.72vw, 0.74rem); }
+.mission-status { min-height: 42px; margin-top: 16px; padding: 9px 11px; color: #d0d9f0; font-size: clamp(0.78rem, 0.86vw, 0.88rem); line-height: 1.4; }
+.mission-actions { grid-template-columns: minmax(0, 1fr) minmax(116px, 0.8fr); gap: 10px; margin-top: 14px; }
+.button { min-height: 48px; padding: 0 13px; font-size: clamp(0.82rem, 0.9vw, 0.94rem); letter-spacing: 0.02em; }
+.button-symbol { font-size: 0.85rem; }
+.legend-heading-row h2 { font-size: clamp(1rem, 1.1vw, 1.12rem); }
+.legend-heading-row > span { color: #9aa7c4; font-size: clamp(0.65rem, 0.72vw, 0.74rem); }
+.legend-items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.legend-item { gap: 8px; color: #d0d8ec; font-size: clamp(0.7rem, 0.82vw, 0.84rem); line-height: 1.25; white-space: normal; }
+.legend-item img { width: 27px; height: 27px; }
+.footer { min-height: 58px; font-size: clamp(0.62rem, 0.72vw, 0.74rem); letter-spacing: 0.08em; }
+
+.result-overlay { position: fixed; z-index: 50; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(3, 5, 15, 0.76); backdrop-filter: blur(12px); opacity: 0; transition: opacity 220ms ease; }
+.result-overlay[hidden] { display: none; }
+.result-overlay.is-visible { opacity: 1; }
+.result-card { position: relative; width: min(100%, 520px); overflow: hidden; padding: clamp(25px, 5vw, 42px); border: 1px solid rgba(120, 174, 255, 0.34); border-radius: 18px; color: var(--text); background: radial-gradient(circle at 50% 0, rgba(89, 106, 218, 0.2), transparent 52%), linear-gradient(145deg, rgba(24, 31, 61, 0.98), rgba(10, 14, 31, 0.98)); box-shadow: 0 30px 100px rgba(0, 0, 0, 0.55), 0 0 45px rgba(87, 118, 255, 0.13); text-align: center; transform: translateY(15px) scale(0.98); transition: transform 260ms cubic-bezier(0.2, 0.75, 0.25, 1); }
+.result-overlay.is-visible .result-card { transform: translateY(0) scale(1); }
+.result-symbol { display: grid; width: 58px; height: 58px; place-items: center; margin: 0 auto 17px; border: 1px solid rgba(255, 208, 125, 0.35); border-radius: 18px; color: #ffda91; background: rgba(255, 195, 92, 0.1); box-shadow: 0 0 32px rgba(255, 190, 90, 0.15); font-size: 1.9rem; }
+.result-kicker { margin: 0; color: #9bb8ff; font-size: clamp(0.72rem, 0.9vw, 0.84rem); font-weight: 750; letter-spacing: 0.18em; }
+.result-card h2 { margin: 10px 0; font-size: clamp(2rem, 5vw, 3rem); line-height: 1.05; letter-spacing: -0.04em; }
+.result-message { max-width: 390px; margin: 0 auto; color: #bdc8e0; font-size: clamp(0.92rem, 1.15vw, 1.08rem); line-height: 1.55; }
+.result-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 25px 0; }
+.result-summary > div { display: grid; gap: 7px; padding: 14px 10px; border: 1px solid rgba(144, 164, 226, 0.17); border-radius: 10px; background: rgba(5, 10, 27, 0.45); }
+.result-summary span { color: #9aa8c8; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.12em; }
+.result-summary strong { color: #f5f7ff; font-size: clamp(1.2rem, 2vw, 1.55rem); font-variant-numeric: tabular-nums; }
+.result-actions { display: flex; gap: 11px; }
+.result-actions .button { flex: 1 1 0; justify-content: center; }
+.result-actions .button-primary { border-color: rgba(126, 186, 255, 0.48); }
+.result-actions .button:disabled { cursor: default; opacity: 0.55; }
+
+@media (max-width: 760px) {
+  .app-shell { padding-right: 18px; padding-left: 18px; }
+  .topbar { height: 68px; }
+  .intro { gap: 16px; }
+  .mission-column { gap: 14px; }
+  .stat-card { padding: 14px; }
+  .mission-card { padding: 18px; }
+  .equipment-legend { padding: 16px; }
+  .footer { gap: 14px; }
+}
+
+@media (max-width: 520px) {
+  .app-shell { padding-right: 12px; padding-left: 12px; }
+  .topbar { height: 62px; }
+  h1 { font-size: clamp(2rem, 8vw, 2.65rem); }
+  .eyebrow { font-size: clamp(0.68rem, 2.8vw, 0.76rem); }
+  .panel-heading h2, .mission-card h2 { font-size: clamp(1.08rem, 5vw, 1.3rem); }
+  .stat-card { padding: 11px; }
+  .stat-topline { gap: 6px; font-size: clamp(0.62rem, 2.7vw, 0.7rem); letter-spacing: 0.045em; }
+  .stat-icon { width: 21px; height: 21px; }
+  .stat-value { font-size: clamp(1.75rem, 8vw, 2.15rem); }
+  .stat-caption { font-size: clamp(0.6rem, 2.5vw, 0.68rem); }
+  .mission-column { gap: 12px; }
+  .mission-card { padding: 16px; }
+  .mission-actions { grid-template-columns: minmax(0, 1fr) minmax(112px, 0.85fr); gap: 8px; }
+  .button { min-height: 48px; padding-right: 10px; padding-left: 10px; font-size: clamp(0.76rem, 3.4vw, 0.86rem); }
+  .legend-items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .legend-item { font-size: clamp(0.68rem, 3vw, 0.78rem); }
+  .footer { justify-content: center; font-size: 0.64rem; }
+  .result-overlay { padding: 14px; }
+  .result-card { padding: 26px 20px 20px; border-radius: 15px; }
+  .result-card h2 { font-size: clamp(1.8rem, 9vw, 2.4rem); }
+  .result-summary { gap: 8px; margin: 20px 0; }
+  .result-summary > div { padding: 12px 6px; }
+  .result-summary span { font-size: 0.65rem; }
+  .result-actions { flex-direction: column-reverse; }
+  .result-actions .button { flex: 0 0 auto; width: 100%; }
+}
+
+@media (max-width: 360px) {
+  .app-shell { padding-right: 8px; padding-left: 8px; }
+  .stat-card { padding: 9px; }
+  .stat-topline { font-size: 0.6rem; }
+  .stat-value { font-size: 1.7rem; }
+  .mission-actions { grid-template-columns: minmax(0, 1fr) minmax(104px, 0.8fr); }
+}
