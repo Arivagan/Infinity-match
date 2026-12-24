@@ -1,7 +1,7 @@
 // Match functions are pure: they inspect board data and do not change it.
 
 /** Return every horizontal and vertical run of three or more equal types. */
-export function findMatches(board) {
+export function findMatches(board, obstacles = null) {
   const matches = [];
 
   // Find horizontal runs one row at a time.
@@ -9,10 +9,20 @@ export function findMatches(board) {
     let column = 0;
 
     while (column < board[row].length) {
+      if (obstacles?.[row]?.[column] || board[row][column] == null) {
+        column += 1;
+        continue;
+      }
+
       const type = board[row][column];
       let end = column + 1;
 
-      while (end < board[row].length && board[row][end] === type) {
+      while (
+        end < board[row].length &&
+        !obstacles?.[row]?.[end] &&
+        board[row][end] != null &&
+        board[row][end] === type
+      ) {
         end += 1;
       }
 
@@ -34,10 +44,20 @@ export function findMatches(board) {
     let row = 0;
 
     while (row < board.length) {
+      if (obstacles?.[row]?.[column] || board[row][column] == null) {
+        row += 1;
+        continue;
+      }
+
       const type = board[row][column];
       let end = row + 1;
 
-      while (end < board.length && board[end][column] === type) {
+      while (
+        end < board.length &&
+        !obstacles?.[end]?.[column] &&
+        board[end][column] != null &&
+        board[end][column] === type
+      ) {
         end += 1;
       }
 
@@ -63,6 +83,64 @@ export function getMatchKey(match) {
     .sort()
     .join("|");
   return `${match.type}:${positions}`;
+}
+
+/**
+ * Merge horizontal and vertical runs that share a tile into one match group.
+ * Separate runs remain separate, even when they were made by the same swap.
+ */
+export function getUniqueMatchGroups(matches) {
+  const parents = matches.map((_, index) => index);
+
+  function findRoot(index) {
+    if (parents[index] !== index) parents[index] = findRoot(parents[index]);
+    return parents[index];
+  }
+
+  function join(first, second) {
+    const firstRoot = findRoot(first);
+    const secondRoot = findRoot(second);
+    if (firstRoot !== secondRoot) parents[secondRoot] = firstRoot;
+  }
+
+  const matchAtCell = new Map();
+  matches.forEach((match, matchIndex) => {
+    match.cells.forEach((cell) => {
+      const key = `${match.type}:${getCellKey(cell)}`;
+      if (matchAtCell.has(key)) {
+        join(matchIndex, matchAtCell.get(key));
+      } else {
+        matchAtCell.set(key, matchIndex);
+      }
+    });
+  });
+
+  const groupsByRoot = new Map();
+  matches.forEach((match, matchIndex) => {
+    const root = findRoot(matchIndex);
+    if (!groupsByRoot.has(root)) {
+      groupsByRoot.set(root, {
+        type: match.type,
+        cells: new Map(),
+        directions: new Set(),
+      });
+    }
+
+    const group = groupsByRoot.get(root);
+    group.directions.add(match.direction);
+    match.cells.forEach((cell) => group.cells.set(getCellKey(cell), cell));
+  });
+
+  return [...groupsByRoot.values()].map((group) => ({
+    type: group.type,
+    cells: [...group.cells.values()],
+    directions: [...group.directions],
+  }));
+}
+
+/** Count each overlapping match group once. */
+export function countUniqueMatchGroups(matches) {
+  return getUniqueMatchGroups(matches).length;
 }
 
 /** Keep only new matches that touch one of the two moved positions. */

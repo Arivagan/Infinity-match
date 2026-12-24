@@ -1,13 +1,18 @@
 // Board helpers keep tile data and grid rules separate from the page.
 
 /** Create a board that has no horizontal or vertical matches at the start. */
-export function createBoardWithoutMatches(size, equipmentCount, random = Math.random) {
+export function createBoardWithoutMatches(size, equipmentCount, random = Math.random, obstacles = null) {
   const board = [];
 
   for (let row = 0; row < size; row += 1) {
     board[row] = [];
 
     for (let column = 0; column < size; column += 1) {
+      if (obstacles?.[row]?.[column]) {
+        board[row][column] = null;
+        continue;
+      }
+
       const safeTypes = [];
 
       for (let type = 0; type < equipmentCount; type += 1) {
@@ -38,20 +43,25 @@ export function areAdjacent(first, second) {
 }
 
 /** Exchange the equipment types at two board positions. */
-export function swapCells(board, first, second) {
+export function swapCells(board, first, second, obstacles = null) {
+  if (obstacles?.[first.row]?.[first.column] || obstacles?.[second.row]?.[second.column]) {
+    return false;
+  }
+
   const firstType = board[first.row][first.column];
   board[first.row][first.column] = board[second.row][second.column];
   board[second.row][second.column] = firstType;
+  return true;
 }
 
 /** Remove every requested position once and leave an empty cell behind. */
-export function removeMatchedCells(board, matchedCells) {
+export function removeMatchedCells(board, matchedCells, obstacles = null) {
   const removed = [];
   const visited = new Set();
 
   matchedCells.forEach(({ row, column }) => {
     const key = `${row},${column}`;
-    if (visited.has(key) || board[row]?.[column] == null) return;
+    if (visited.has(key) || obstacles?.[row]?.[column] || board[row]?.[column] == null) return;
 
     visited.add(key);
     board[row][column] = null;
@@ -62,29 +72,47 @@ export function removeMatchedCells(board, matchedCells) {
 }
 
 /** Pack each column downward while keeping the remaining tile order intact. */
-export function applyGravity(board) {
+export function applyGravity(board, obstacles = null) {
   const fallingTiles = [];
   const rowCount = board.length;
   const columnCount = board[0]?.length ?? 0;
 
   for (let column = 0; column < columnCount; column += 1) {
-    let destinationRow = rowCount - 1;
+    let segmentBottom = rowCount - 1;
 
-    for (let sourceRow = rowCount - 1; sourceRow >= 0; sourceRow -= 1) {
-      const type = board[sourceRow][column];
-      if (type == null) continue;
+    while (segmentBottom >= 0) {
+      while (segmentBottom >= 0 && obstacles?.[segmentBottom]?.[column]) {
+        segmentBottom -= 1;
+      }
+      if (segmentBottom < 0) break;
 
-      if (sourceRow !== destinationRow) {
-        board[destinationRow][column] = type;
-        board[sourceRow][column] = null;
-        fallingTiles.push({
-          type,
-          from: { row: sourceRow, column },
-          to: { row: destinationRow, column },
-        });
+      let segmentTop = segmentBottom;
+      while (segmentTop >= 0 && !obstacles?.[segmentTop]?.[column]) segmentTop -= 1;
+      segmentTop += 1;
+
+      let destinationRow = segmentBottom;
+      for (let sourceRow = segmentBottom; sourceRow >= segmentTop; sourceRow -= 1) {
+        const type = board[sourceRow][column];
+        if (type == null) continue;
+
+        if (sourceRow !== destinationRow) {
+          board[destinationRow][column] = type;
+          board[sourceRow][column] = null;
+          fallingTiles.push({
+            type,
+            from: { row: sourceRow, column },
+            to: { row: destinationRow, column },
+          });
+        }
+
+        destinationRow -= 1;
       }
 
-      destinationRow -= 1;
+      for (let emptyRow = segmentTop; emptyRow <= destinationRow; emptyRow += 1) {
+        board[emptyRow][column] = null;
+      }
+
+      segmentBottom = segmentTop - 1;
     }
   }
 
@@ -92,12 +120,12 @@ export function applyGravity(board) {
 }
 
 /** Fill empty cells with random equipment from the complete equipment catalog. */
-export function refillBoard(board, equipmentCount, random = Math.random) {
+export function refillBoard(board, equipmentCount, random = Math.random, obstacles = null) {
   const newTiles = [];
 
   board.forEach((row, rowIndex) => {
     row.forEach((type, columnIndex) => {
-      if (type != null) return;
+      if (type != null || obstacles?.[rowIndex]?.[columnIndex]) return;
 
       const newType = Math.floor(random() * equipmentCount);
       board[rowIndex][columnIndex] = newType;

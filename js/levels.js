@@ -113,18 +113,140 @@ const difficultyRanges = [
   { first: 86, last: 100, difficulty: "Master" },
 ];
 
-// These are configuration-only placeholders. Later phases can add mechanics
-// while the current game continues to use its score target as before.
-function createChallenge(targetScore) {
+// Keep non-score objective targets here so gameplay code has no level-specific values.
+const challengeOverrides = {
+  5: { type: "match-count", targetMatches: 20 },
+  12: { type: "match-count", targetMatches: 30 },
+  20: { type: "match-count", targetMatches: 40 },
+  8: {
+    type: "clear-area",
+    targetTiles: 8,
+    markedCells: [
+      { row: 0, column: 0 }, { row: 0, column: 7 },
+      { row: 2, column: 2 }, { row: 2, column: 5 },
+      { row: 5, column: 2 }, { row: 5, column: 5 },
+      { row: 7, column: 0 }, { row: 7, column: 7 },
+    ],
+  },
+  15: {
+    type: "clear-area",
+    targetTiles: 12,
+    markedCells: [
+      { row: 0, column: 2 }, { row: 0, column: 5 },
+      { row: 1, column: 0 }, { row: 1, column: 7 },
+      { row: 3, column: 1 }, { row: 3, column: 6 },
+      { row: 4, column: 1 }, { row: 4, column: 6 },
+      { row: 6, column: 0 }, { row: 6, column: 7 },
+      { row: 7, column: 2 }, { row: 7, column: 5 },
+    ],
+  },
+  25: {
+    type: "clear-area",
+    targetTiles: 16,
+    markedCells: [
+      { row: 1, column: 1 }, { row: 1, column: 3 }, { row: 1, column: 4 }, { row: 1, column: 6 },
+      { row: 3, column: 0 }, { row: 3, column: 2 }, { row: 3, column: 5 }, { row: 3, column: 7 },
+      { row: 4, column: 0 }, { row: 4, column: 2 }, { row: 4, column: 5 }, { row: 4, column: 7 },
+      { row: 6, column: 1 }, { row: 6, column: 3 }, { row: 6, column: 4 }, { row: 6, column: 6 },
+    ],
+  },
+};
+
+// Obstacles are fixed cells stored separately from equipment on the board.
+// Only required energy barriers must be destroyed to complete their level.
+const obstacleOverrides = {
+  30: [
+    { type: "stone-block", row: 2, column: 2 },
+    { type: "stone-block", row: 2, column: 5 },
+    { type: "stone-block", row: 5, column: 2 },
+    { type: "stone-block", row: 5, column: 5 },
+  ],
+  35: [
+    { type: "energy-barrier", row: 1, column: 2, health: 2, required: true },
+    { type: "energy-barrier", row: 3, column: 3, health: 2, required: true },
+    { type: "energy-barrier", row: 5, column: 4, health: 2, required: true },
+  ],
+  40: [
+    { type: "stone-block", row: 2, column: 2 },
+    { type: "energy-barrier", row: 2, column: 5, health: 2, required: true },
+    { type: "energy-barrier", row: 5, column: 2, health: 2, required: true },
+    { type: "stone-block", row: 5, column: 5 },
+  ],
+};
+
+function createChallenge(levelId, targetScore) {
   return {
-    objective: {
-      type: "score",
-      targetScore,
-    },
+    objective: challengeOverrides[levelId] ?? { type: "score", targetScore },
     board: {
-      obstacles: [],
+      obstacles: obstacleOverrides[levelId] ?? [],
     },
   };
+}
+
+function isValidMarkedAreaObjective(objective) {
+  if (
+    objective?.type !== "clear-area" ||
+    !Number.isInteger(objective.targetTiles) ||
+    objective.targetTiles <= 0 ||
+    !Array.isArray(objective.markedCells) ||
+    objective.markedCells.length !== objective.targetTiles
+  ) return false;
+
+  const coordinateKeys = new Set();
+  for (const coordinate of objective.markedCells) {
+    if (
+      !coordinate ||
+      !Number.isInteger(coordinate.row) ||
+      !Number.isInteger(coordinate.column) ||
+      coordinate.row < 0 || coordinate.row >= 8 ||
+      coordinate.column < 0 || coordinate.column >= 8
+    ) return false;
+
+    const key = `${coordinate.row},${coordinate.column}`;
+    if (coordinateKeys.has(key)) return false;
+    coordinateKeys.add(key);
+  }
+
+  return true;
+}
+
+function isValidObstacleLayout(obstacles, objective) {
+  if (!Array.isArray(obstacles)) return false;
+
+  const coordinateKeys = new Set();
+  const markedKeys = new Set(
+    objective?.type === "clear-area"
+      ? objective.markedCells.map(({ row, column }) => `${row},${column}`)
+      : [],
+  );
+
+  for (const obstacle of obstacles) {
+    if (
+      !obstacle ||
+      !["stone-block", "energy-barrier"].includes(obstacle.type) ||
+      !Number.isInteger(obstacle.row) ||
+      !Number.isInteger(obstacle.column) ||
+      obstacle.row < 0 || obstacle.row >= 8 ||
+      obstacle.column < 0 || obstacle.column >= 8
+    ) return false;
+
+    const key = `${obstacle.row},${obstacle.column}`;
+    if (coordinateKeys.has(key) || markedKeys.has(key)) return false;
+    coordinateKeys.add(key);
+
+    if (obstacle.type === "stone-block") {
+      if (obstacle.health !== undefined || obstacle.required === true) return false;
+      if (obstacle.required !== undefined && typeof obstacle.required !== "boolean") return false;
+    } else if (
+      !Number.isInteger(obstacle.health) ||
+      obstacle.health <= 0 ||
+      (obstacle.required !== undefined && typeof obstacle.required !== "boolean")
+    ) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 export const levels = levelSettings.map(([id, difficulty, moves, targetScore]) => ({
@@ -135,7 +257,7 @@ export const levels = levelSettings.map(([id, difficulty, moves, targetScore]) =
   difficulty,
   moves,
   targetScore,
-  challenge: createChallenge(targetScore),
+  challenge: createChallenge(id, targetScore),
 }));
 
 /**
@@ -179,14 +301,22 @@ export function validateLevelCatalog(catalog = levels) {
     }
 
     const challenge = level.challenge;
+    const objective = challenge?.objective;
+    const hasValidScoreObjective =
+      objective?.type === "score" &&
+      objective.targetScore === level.targetScore;
+    const hasValidMatchCountObjective =
+      objective?.type === "match-count" &&
+      Number.isInteger(objective.targetMatches) &&
+      objective.targetMatches > 0;
+    const hasValidMarkedAreaObjective = isValidMarkedAreaObjective(objective);
+
     if (
       !challenge ||
       typeof challenge !== "object" ||
-      challenge.objective?.type !== "score" ||
-      challenge.objective.targetScore !== level.targetScore ||
+      (!hasValidScoreObjective && !hasValidMatchCountObjective && !hasValidMarkedAreaObjective) ||
       !challenge.board ||
-      !Array.isArray(challenge.board.obstacles) ||
-      challenge.board.obstacles.length !== 0
+      !isValidObstacleLayout(challenge.board.obstacles, objective)
     ) {
       throw new Error(`Level ${level.id} has an invalid basic challenge configuration.`);
     }

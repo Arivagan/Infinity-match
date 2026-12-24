@@ -15,7 +15,19 @@ import {
 } from "./effects.js";
 import { attachBoardInput } from "./input.js";
 import { createLevelSelector } from "./level-select.js";
+import { getChallengeOutcome, getChallengeProgress } from "./challenge-progress.js";
+import {
+  clearMarkedCells,
+  createMarkedCellSet,
+  moveMarkedCellsWithGravity,
+  swapMarkedCells,
+} from "./marked-area.js";
 import { getLevelConfig, levels } from "./levels.js";
+import {
+  countRemainingRequiredBarriers,
+  createObstacleGrid,
+  getObstacleAt,
+} from "./obstacles.js";
 import {
   normalizePlayerProgress,
   savePlayerProgress,
@@ -64,6 +76,9 @@ const elements = {
   missionHeading: document.querySelector("#mission-heading"),
   missionNumber: document.querySelector("#mission-number"),
   missionTarget: document.querySelector("#mission-target"),
+  objectiveLabel: document.querySelector("#objective-label"),
+  targetLabel: document.querySelector("#target-label"),
+  targetCaption: document.querySelector("#target-caption"),
   target: document.querySelector("#target-value"),
   progress: document.querySelector("#score-progress"),
   progressBar: document.querySelector(".progress-track"),
@@ -88,6 +103,10 @@ const numberFormatter = new Intl.NumberFormat("en-US");
 const state = {
   board: [],
   score: 0,
+  matchesCompleted: 0,
+  clearedMarkedTiles: 0,
+  markedCells: createMarkedCellSet(firstLevel),
+  obstacles: createObstacleGrid(boardSize, boardSize, firstLevel.challenge.board.obstacles),
   moves: firstLevel.moves,
   level: firstLevel.number,
   targetScore: firstLevel.targetScore,
@@ -112,11 +131,22 @@ function refreshLevelSelector() {
   levelSelector?.refresh();
 }
 
+/** Start a new attempt with this level's original challenge targets. */
+function resetChallengeState(levelConfig) {
+  state.matchesCompleted = 0;
+  state.clearedMarkedTiles = 0;
+  state.markedCells = createMarkedCellSet(levelConfig);
+  state.obstacles = createObstacleGrid(boardSize, boardSize, levelConfig.challenge.board.obstacles);
+}
+
 /** Draw a fresh, match-free board and reset its selection. */
 function refreshBoard() {
-  state.board = createBoardWithoutMatches(boardSize, equipment.length);
+  state.board = createBoardWithoutMatches(boardSize, equipment.length, Math.random, state.obstacles);
   state.selectedCell = null;
-  renderGameBoard(elements.board, state.board, equipment);
+  renderGameBoard(elements.board, state.board, equipment, {
+    markedCells: state.markedCells,
+    obstacles: state.obstacles,
+  });
   renderStats(elements, state);
 }
 
@@ -130,7 +160,8 @@ function getProgressSnapshot() {
   state.highestScore = Math.max(state.highestScore, state.score);
   const completedLevels = [...new Set(state.completedLevels)]
     .sort((first, second) => first - second);
-  const completedAndUnlockedLevel = state.isFinished && state.score >= state.targetScore
+  const completedAndUnlockedLevel =
+    state.isFinished && getChallengeProgress(state.levelConfig, state).complete
     ? Math.min(levels.length, state.level + 1)
     : state.level;
 
@@ -236,6 +267,7 @@ function applyPendingPlayerProfile() {
   state.levelConfig = levelConfig;
   state.targetScore = levelConfig.targetScore;
   state.score = 0;
+  resetChallengeState(levelConfig);
   state.moves = levelConfig.moves;
   state.highestScore = restored.highestScore;
   state.completedLevels = restored.completedLevels;
@@ -297,6 +329,7 @@ function startLevel(levelNumber) {
   state.levelConfig = levelConfig;
   state.targetScore = levelConfig.targetScore;
   state.score = 0;
+  resetChallengeState(levelConfig);
   state.moves = levelConfig.moves;
   state.started = true;
   state.isFinished = false;
@@ -317,6 +350,7 @@ function startLevel(levelNumber) {
 
 /** Show the result after the board has finished resolving all cascades. */
 function showLevelResult(completed) {
+  if (state.isFinished) return;
   state.isFinished = true;
   elements.resultLevel.textContent = `${String(state.level).padStart(2, "0")} · ${state.levelConfig.difficulty}`;
   elements.resultScore.textContent = String(state.score).padStart(6, "0");
@@ -337,7 +371,15 @@ function showLevelResult(completed) {
   } else {
     elements.resultKicker.textContent = "MISSION ENDED";
     elements.resultTitle.textContent = "Game Over";
-    elements.resultMessage.textContent = `You reached ${numberFormatter.format(state.score)} of ${numberFormatter.format(state.targetScore)} points. Retry Level ${state.level} with ${state.levelConfig.moves} moves.`;
+    const challengeProgress = getChallengeProgress(state.levelConfig, state);
+    const barrierMessage = challengeProgress.requiredBarriersRemaining > 0
+      ? ` Clear ${challengeProgress.requiredBarriersRemaining} required energy ${challengeProgress.requiredBarriersRemaining === 1 ? "barrier" : "barriers"} as well.`
+      : "";
+    elements.resultMessage.textContent = challengeProgress.type === "match-count"
+      ? `You completed ${challengeProgress.current} of ${challengeProgress.target} matches.${barrierMessage} Retry Level ${state.level} with ${state.levelConfig.moves} moves.`
+      : challengeProgress.type === "clear-area"
+        ? `You cleared ${challengeProgress.current} of ${challengeProgress.target} marked tiles.${barrierMessage} Retry Level ${state.level} with ${state.levelConfig.moves} moves.`
+        : `You reached ${numberFormatter.format(state.score)} of ${numberFormatter.format(state.targetScore)} points.${barrierMessage} Retry Level ${state.level} with ${state.levelConfig.moves} moves.`;
   }
 
   elements.resultOverlay.hidden = false;
@@ -355,6 +397,8 @@ function showLevelResult(completed) {
 function drawBoard(options = {}) {
   renderGameBoard(elements.board, state.board, equipment, {
     selectedCell: state.selectedCell,
+    markedCells: state.markedCells,
+    obstacles: state.obstacles,
     animateTiles: false,
     ...options,
   });
@@ -416,10 +460,14 @@ function getSpawnOffsets(newTiles) {
     if (!destination || !firstRowCell || !secondRowCell) return;
 
     const rowPitch = secondRowCell.offsetTop - firstRowCell.offsetTop;
+    let segmentTop = 0;
+    for (let boardRow = 0; boardRow < row; boardRow += 1) {
+      if (getObstacleAt(state.obstacles, boardRow, column)) segmentTop = boardRow + 1;
+    }
 
     offsets.set(getCellKey({ row, column }), {
       x: 0,
-      y: -destination.offsetHeight - row * rowPitch,
+      y: -destination.offsetHeight - (row - segmentTop) * rowPitch,
     });
   });
 
@@ -444,11 +492,15 @@ function wait(milliseconds) {
 async function trySwap(first, second) {
   setBusy(true);
 
-  const matchesBeforeSwap = findMatches(state.board);
+  const matchesBeforeSwap = findMatches(state.board, state.obstacles);
   const swapOffsets = getSwapOffsets(first, second);
-  swapCells(state.board, first, second);
+  if (!swapCells(state.board, first, second, state.obstacles)) {
+    setBusy(false);
+    return;
+  }
+  state.markedCells = swapMarkedCells(state.markedCells, first, second);
 
-  const matchesAfterSwap = findMatches(state.board);
+  const matchesAfterSwap = findMatches(state.board, state.obstacles);
   const newMatches = findNewMatches(matchesBeforeSwap, matchesAfterSwap, [first, second]);
 
   // The moved icons travel into their new cells before the result is shown.
@@ -457,7 +509,8 @@ async function trySwap(first, second) {
 
   if (newMatches.length === 0) {
     // An invalid swap returns to the exact board arrangement it started from.
-    swapCells(state.board, first, second);
+    swapCells(state.board, first, second, state.obstacles);
+    state.markedCells = swapMarkedCells(state.markedCells, first, second);
     drawBoard({ swapOffsets: getSwapOffsets(first, second) });
     await wait(swapAnimationTime);
     setBusy(false);
@@ -472,22 +525,48 @@ async function trySwap(first, second) {
 
   let cascadeCount = 0;
   let cascadeLimitReached = false;
-  const cascadeSteps = resolveCascadeSteps(state.board, newMatches, equipment.length);
+  const cascadeSteps = resolveCascadeSteps(
+    state.board,
+    newMatches,
+    equipment.length,
+    Math.random,
+    state.obstacles,
+  );
 
   for (const step of cascadeSteps) {
     if (step.phase === "clear") {
       const matchedCellKeys = new Set(step.matchedCells.map(getCellKey));
       state.score += step.pointsEarned;
+      state.matchesCompleted += step.matchCountEarned;
+      let markedTilesClearedThisRound = 0;
+      if (state.levelConfig.challenge.objective.type === "clear-area") {
+        const markedClear = clearMarkedCells(state.markedCells, step.matchedCells);
+        state.markedCells = markedClear.markedCells;
+        markedTilesClearedThisRound = markedClear.clearedCount;
+        state.clearedMarkedTiles += markedTilesClearedThisRound;
+      }
+      const barrierDamageText = step.damagedBarriers.length > 0
+        ? ` · ${step.damagedBarriers.length} ${step.damagedBarriers.length === 1 ? "barrier" : "barriers"} damaged${step.destroyedBarriers.length > 0 ? ` · ${step.destroyedBarriers.length} destroyed` : ""}`
+        : "";
       renderStats(elements, state);
 
       // Show the match first, then animate each unique tile out of the grid.
-      drawBoard({ matchedCells: matchedCellKeys });
+      drawBoard({
+        matchedCells: matchedCellKeys,
+        damagedObstacleCells: new Set(step.damagedBarriers.map(getCellKey)),
+      });
       const matchName = step.cascadeDepth === 0 ? "Match" : `Cascade ${step.cascadeDepth}`;
       const bonus = step.cascadeDepth * 50;
       const bonusText = bonus > 0 ? ` · +${bonus} cascade bonus per tile` : "";
+      const countText = state.levelConfig.challenge.objective.type === "match-count"
+        ? ` · +${step.matchCountEarned} ${step.matchCountEarned === 1 ? "match" : "matches"}`
+        : "";
+      const areaText = markedTilesClearedThisRound > 0
+        ? ` · +${markedTilesClearedThisRound} marked ${markedTilesClearedThisRound === 1 ? "tile" : "tiles"}`
+        : "";
       renderStatus(
         elements.status,
-        `${matchName} · ${step.matchedCells.length} tiles · +${step.pointsEarned} points${bonusText}`,
+        `${matchName} · ${step.matchedCells.length} tiles · +${step.pointsEarned} points${bonusText}${countText}${areaText}${barrierDamageText}`,
       );
       playMatchExplosion(elements.board, step.matchedCells);
       if (step.powerfulMatch) playPowerLightning(elements.board, step.matchedCells);
@@ -498,6 +577,7 @@ async function trySwap(first, second) {
     }
 
     if (step.phase === "gravity") {
+      state.markedCells = moveMarkedCellsWithGravity(state.markedCells, step.fallingTiles);
       drawBoard({ fallOffsets: getFallOffsets(step.fallingTiles) });
       playFallingParticles(elements.board, step.fallingTiles);
       await wait(fallAnimationTime);
@@ -518,13 +598,14 @@ async function trySwap(first, second) {
   // The generator stops after a stable scan or its safety fallback.
   setBusy(false);
   if (applyPendingPlayerProfile()) return;
-  if (state.score >= state.targetScore) {
+  const challengeOutcome = getChallengeOutcome(state.levelConfig, state);
+  if (challengeOutcome === "complete") {
     showLevelResult(true);
     queueProgressSave();
     return;
   }
 
-  if (state.moves === 0) {
+  if (challengeOutcome === "game-over") {
     showLevelResult(false);
   } else if (cascadeLimitReached) {
     renderStatus(elements.status, "Cascade limit reached · board stabilized");
@@ -544,7 +625,7 @@ function selectCell(cell) {
 
 /** A non-neighbor click selects a new tile and never changes the board. */
 function handleTileActivation(cell) {
-  if (state.isBusy || state.isFinished) return;
+  if (state.isBusy || state.isFinished || getObstacleAt(state.obstacles, cell.row, cell.column)) return;
 
   // The first tile click starts play and still counts as the first selection.
   if (!state.started) startGame();

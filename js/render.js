@@ -1,9 +1,13 @@
 // Drawing functions only: this file turns game data into visible page elements.
+import { getChallengeProgress } from "./challenge-progress.js";
 
 /** Draw the board and apply optional selection, match, and swap-animation states. */
 export function renderGameBoard(boardElement, board, equipment, options = {}) {
   const {
     selectedCell = null,
+    markedCells = new Set(),
+    obstacles = null,
+    damagedObstacleCells = new Set(),
     matchedCells = new Set(),
     clearingCells = new Set(),
     swapOffsets = new Map(),
@@ -20,19 +24,60 @@ export function renderGameBoard(boardElement, board, equipment, options = {}) {
       const cellKey = `${rowIndex},${columnIndex}`;
       const isSelected =
         selectedCell?.row === rowIndex && selectedCell?.column === columnIndex;
+      const isMarkedTarget = markedCells.has(cellKey);
+      const obstacle = obstacles?.[rowIndex]?.[columnIndex];
 
       tile.type = "button";
       tile.className = "tile";
       tile.setAttribute("role", "gridcell");
       tile.setAttribute("aria-selected", String(isSelected));
+      tile.dataset.row = String(rowIndex);
+      tile.dataset.column = String(columnIndex);
+
+      if (obstacle) {
+        tile.disabled = true;
+        tile.dataset.obstacleType = obstacle.type;
+        tile.classList.add(
+          "is-obstacle",
+          obstacle.type === "stone-block" ? "is-stone-block" : "is-energy-barrier",
+        );
+        if (damagedObstacleCells.has(cellKey)) tile.classList.add("is-damaged");
+
+        if (obstacle.type === "stone-block") {
+          tile.setAttribute(
+            "aria-label",
+            `Stone block, row ${rowIndex + 1}, column ${columnIndex + 1}, fixed obstacle, cannot move`,
+          );
+          const stoneCore = document.createElement("span");
+          stoneCore.className = "stone-block-core";
+          stoneCore.setAttribute("aria-hidden", "true");
+          tile.append(stoneCore);
+        } else {
+          tile.setAttribute(
+            "aria-label",
+            `Energy barrier, row ${rowIndex + 1}, column ${columnIndex + 1}, health ${Math.max(0, obstacle.health)} of ${obstacle.maxHealth}${obstacle.required ? ", required obstacle" : ""}, fixed obstacle, match adjacent equipment to damage it`,
+          );
+          const barrierCore = document.createElement("span");
+          const healthLabel = document.createElement("span");
+          barrierCore.className = "energy-barrier-core";
+          barrierCore.setAttribute("aria-hidden", "true");
+          healthLabel.className = "energy-barrier-health";
+          healthLabel.setAttribute("aria-hidden", "true");
+          healthLabel.textContent = obstacle.health > 0 ? String(obstacle.health) : "×";
+          tile.append(barrierCore, healthLabel);
+        }
+
+        cells.append(tile);
+        return;
+      }
+
       tile.setAttribute(
         "aria-label",
         item
-          ? `${item.name}, row ${rowIndex + 1}, column ${columnIndex + 1}`
+          ? `${item.name}, row ${rowIndex + 1}, column ${columnIndex + 1}${isMarkedTarget ? ", marked target" : ""}`
           : `Empty cell, row ${rowIndex + 1}, column ${columnIndex + 1}`,
       );
-      tile.dataset.row = String(rowIndex);
-      tile.dataset.column = String(columnIndex);
+      if (isMarkedTarget) tile.dataset.markedTarget = "true";
       if (item) {
         tile.dataset.equipmentType = String(equipmentIndex);
         tile.style.setProperty("--tile-glow", item.glow);
@@ -41,6 +86,7 @@ export function renderGameBoard(boardElement, board, equipment, options = {}) {
       }
 
       if (isSelected) tile.classList.add("is-selected");
+      if (isMarkedTarget) tile.classList.add("is-marked-target");
       if (matchedCells.has(cellKey)) tile.classList.add("is-matched");
       if (clearingCells.has(cellKey)) tile.classList.add("is-clearing");
       if (!animateTiles) tile.classList.add("tile-static");
@@ -122,23 +168,63 @@ export function renderEquipmentLegend(legendElement, equipment) {
 
 /** Update the visible HUD values from the current preview state. */
 export function renderStats(elements, state) {
+  const challengeProgress = getChallengeProgress(state.levelConfig, state);
+  const isMatchCount = challengeProgress.type === "match-count";
+  const isClearArea = challengeProgress.type === "clear-area";
+  const barrierInstruction = challengeProgress.requiredBarriersRemaining > 0
+    ? ` · CLEAR ${challengeProgress.requiredBarriersRemaining} ${challengeProgress.requiredBarriersRemaining === 1 ? "BARRIER" : "BARRIERS"}`
+    : "";
+
   elements.score.textContent = String(state.score).padStart(6, "0");
   elements.moves.textContent = String(state.moves);
   elements.level.textContent = String(state.level).padStart(2, "0");
-  elements.target.textContent = String(state.targetScore).padStart(6, "0");
+  elements.target.textContent = isMatchCount || isClearArea
+    ? String(challengeProgress.target)
+    : String(state.targetScore).padStart(6, "0");
+  elements.targetLabel.textContent = isMatchCount
+    ? "MATCHES"
+    : isClearArea
+      ? "AREA TILES"
+      : "TARGET SCORE";
+  elements.targetCaption.textContent = (isMatchCount
+    ? "MATCHES REQUIRED"
+    : isClearArea
+      ? "MARKED TILES REQUIRED"
+      : "MISSION OBJECTIVE") + barrierInstruction;
   elements.levelDifficulty.textContent = `${state.levelConfig.difficulty.toUpperCase()} · ${state.levelConfig.moves} MOVES`;
   elements.pilotLevel.textContent = `LVL ${String(state.level).padStart(2, "0")}`;
   elements.missionHeading.textContent = `Level ${String(state.level).padStart(2, "0")} · ${state.levelConfig.difficulty}`;
   elements.missionNumber.textContent = String(state.level).padStart(2, "0");
-  elements.missionTarget.textContent = state.targetScore.toLocaleString("en-US");
-  elements.progressCurrent.textContent = `${state.score.toLocaleString("en-US")} POINTS`;
-  elements.progressTarget.textContent = `${state.targetScore.toLocaleString("en-US")} POINTS`;
+  elements.objectiveLabel.textContent = isMatchCount
+    ? "MATCHES"
+    : isClearArea
+      ? "AREA CLEARED"
+      : "REACH TARGET SCORE";
+  elements.missionTarget.textContent = isMatchCount || isClearArea
+    ? `${challengeProgress.displayCurrent} / ${challengeProgress.target}`
+    : state.targetScore.toLocaleString("en-US");
+  elements.progressCurrent.textContent = isMatchCount
+    ? `${challengeProgress.displayCurrent} MATCHES`
+    : isClearArea
+      ? `${challengeProgress.displayCurrent} CLEARED`
+      : `${state.score.toLocaleString("en-US")} POINTS`;
+  elements.progressTarget.textContent = isMatchCount
+    ? `${challengeProgress.target} MATCHES`
+    : isClearArea
+      ? `${challengeProgress.target} MARKED`
+      : `${state.targetScore.toLocaleString("en-US")} POINTS`;
 
-  const progressValue = Math.min(state.score, state.targetScore);
-  const progress = (progressValue / state.targetScore) * 100;
-  elements.progress.style.width = `${progress}%`;
-  elements.progressBar.setAttribute("aria-valuenow", String(progressValue));
-  elements.progressBar.setAttribute("aria-valuemax", String(state.targetScore));
+  elements.progress.style.width = `${challengeProgress.progressPercent}%`;
+  elements.progressBar.setAttribute(
+    "aria-label",
+    isMatchCount
+      ? "Match count challenge progress"
+      : isClearArea
+        ? "Marked area challenge progress"
+        : "Level score progress",
+  );
+  elements.progressBar.setAttribute("aria-valuenow", String(challengeProgress.displayCurrent));
+  elements.progressBar.setAttribute("aria-valuemax", String(challengeProgress.target));
 }
 
 /** Show a short, screen-reader-friendly status message. */
