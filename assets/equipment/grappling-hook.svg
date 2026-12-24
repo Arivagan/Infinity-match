@@ -1,14 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
   <title>Grappling Hook</title>
   <defs>
-    <linearGradient id="hook" x1="23" y1="22" x2="70" y2="74" gradientUnits="userSpaceOnUse"><stop stop-color="#FFE2A5"/><stop offset=".45" stop-color="#F7A849"/><stop offset="1" stop-color="#A65445"/></linearGradient>
-    <linearGradient id="cable" x1="29" y1="19" x2="52" y2="51" gradientUnits="userSpaceOnUse"><stop stop-color="#A8ECFF"/><stop offset="1" stop-color="#6984FF"/></linearGradient>
-    <filter id="blur" x="14" y="11" width="73" height="77" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="6"/></filter>
+    <radialGradient id="aura" cx="0" cy="0" r="1" gradientTransform="matrix(97 101 -101 97 109 119)" gradientUnits="userSpaceOnUse"><stop stop-color="#FFB64D" stop-opacity=".3"/><stop offset="1" stop-color="#F56C3E" stop-opacity="0"/></radialGradient>
+    <linearGradient id="steel" x1="42" y1="97" x2="192" y2="188" gradientUnits="userSpaceOnUse"><stop stop-color="#F1FAFF"/><stop offset=".13" stop-color="#75889D"/><stop offset=".32" stop-color="#26384D"/><stop offset=".5" stop-color="#B9CAD2"/><stop offset=".68" stop-color="#42566A"/><stop offset=".86" stop-color="#E2F2F3"/><stop offset="1" stop-color="#536477"/></linearGradient>
+    <linearGradient id="copper" x1="68" y1="113" x2="197" y2="80" gradientUnits="userSpaceOnUse"><stop stop-color="#FFE3A0"/><stop offset=".24" stop-color="#D3813B"/><stop offset=".5" stop-color="#FFF0B5"/><stop offset=".76" stop-color="#B75A37"/><stop offset="1" stop-color="#F7C96E"/></linearGradient>
+    <radialGradient id="spool"><stop stop-color="#A5F8FF"/><stop offset=".2" stop-color="#277EA8"/><stop offset=".28" stop-color="#152B40"/><stop offset=".52" stop-color="#D6E7E8"/><stop offset=".7" stop-color="#526C80"/><stop offset="1" stop-color="#19283B"/></radialGradient>
+    <filter id="shadow" x="21" y="29" width="232" height="207" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feGaussianBlur in="SourceAlpha" stdDeviation="7" result="blur"/><feOffset dy="8"/><feColorMatrix values="0 0 0 0 0.02 0 0 0 0 0.02 0 0 0 0 0.03 0 0 0 .8 0"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="glow" x="60" y="60" width="132" height="132" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="12"/></filter>
   </defs>
-  <circle cx="49" cy="50" r="26" fill="#FFAC5C" fill-opacity=".19" filter="url(#blur)"/>
-  <path d="M23 22 37 16l5 4-7 14-6-1-8-7 2-4Z" fill="url(#hook)" stroke="#FFE9BF" stroke-width="2" stroke-linejoin="round"/>
-  <path d="m36 28 13 12c5 5 5 12 0 17l-8 8c-4 4-4 11 1 15 7 6 18 4 23-4 4-6 2-13-3-18-3-3-7-4-11-3" stroke="url(#cable)" stroke-width="3" stroke-linecap="round"/>
-  <path d="m57 55 13-1 10 9-2 11-10-3 4-5-8-4-9 1" fill="url(#hook)" stroke="#FFE1B0" stroke-width="2" stroke-linejoin="round"/>
-  <circle cx="34" cy="26" r="4" fill="#152345" stroke="#B9EDFF" stroke-width="2"/>
-  <path d="m44 39 4-4m10 26 4 4m-25 5-5 2m37-28 5 2" stroke="#FFD18D" stroke-width="2" stroke-linecap="round"/>
+  <ellipse cx="123" cy="126" rx="119" ry="113" fill="url(#aura)"/>
+  <circle cx="124" cy="124" r="42" fill="#66DFFF" fill-opacity=".25" filter="url(#glow)"/>
+  <g filter="url(#shadow)">
+    <!-- Wrist bracer at the base of the launcher. -->
+    <path d="m40 142 21-24 35 5 15 25-11 36-31 16-34-20-8-19 13-19Z" fill="url(#steel)" stroke="#17283A" stroke-width="6" stroke-linejoin="round"/>
+    <path d="m48 146 16-17 24 4 11 17-8 26-22 11-23-14-7-12 9-15Z" fill="#35495E" stroke="#D6EBF3" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="75" cy="157" r="22" fill="#182A3E" stroke="url(#copper)" stroke-width="5"/>
+    <circle cx="75" cy="157" r="14" fill="url(#spool)" stroke="#D7F5FF" stroke-width="2"/>
+    <circle cx="75" cy="157" r="5" fill="#69E4FF" stroke="#ECFFFF" stroke-width="2"/>
+    <path d="m59 134 9-9m22 37 10 2m-34 14-6 8" stroke="#F5D18A" stroke-width="3" stroke-linecap="round"/>
+    <!-- Main rail and launch cylinder, in a three-quarter diagonal view. -->
+    <path d="m84 136 77-60 32 8-1 28-81 52-27-4v-24Z" fill="url(#steel)" stroke="#18283A" stroke-width="6" stroke-linejoin="round"/>
+    <path d="m94 134 66-50 19 5-1 14-73 47-11-2v-14Z" fill="#23384D" stroke="#B6C9D2" stroke-width="2" stroke-linejoin="round"/>
+    <path d="m109 128 59-42 13 4-2 8-62 43-9-1 1-12Z" fill="url(#copper)" stroke="#FFE4A1" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="m98 117 14-11 14 19-14 11-14-19Z" fill="#526C7D" stroke="#DAE8E9" stroke-width="2"/>
+    <path d="m106 117 7-5 8 11-7 5-8-11Z" fill="#11283D" stroke="#7AE5FF" stroke-width="2"/>
+    <!-- Exposed cable exits the muzzle and arcs toward the grapnel. -->
+    <path d="m183 84 14-18q14-19 28-12 9 5 2 16l-13 18" stroke="#D9F4F6" stroke-width="5" stroke-linecap="round"/>
+    <path d="m185 84 13-17q13-16 23-11 5 3 0 10l-14 18" stroke="#F3A64F" stroke-width="2" stroke-linecap="round"/>
+    <!-- Three-prong hook head with a sharp, readable silhouette. -->
+    <path d="m205 84 5-20 12-15 6 5-7 15 13-10 6 6-12 14-17 10-6-5Z" fill="url(#steel)" stroke="#142639" stroke-width="4" stroke-linejoin="round"/>
+    <path d="m220 67 9-8m-17 15 9-4m-2 10 10-4" stroke="#F7D88F" stroke-width="2" stroke-linecap="round"/>
+    <path d="m230 77 12 1 7-7-1 15-12 8-7-8" fill="url(#copper)" stroke="#492B27" stroke-width="3" stroke-linejoin="round"/>
+    <path d="m237 80 7 1m-9 5 6 1" stroke="#FFF0B6" stroke-width="2" stroke-linecap="round"/>
+    <!-- Reinforced bracer straps and indicator lights. -->
+    <path d="m38 139 20 13m-28 13 20 13m53-53 8 12m51-52 6 10" stroke="#F7D68C" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="104" cy="157" r="4" fill="#7CEEFF" stroke="#E4FFFF" stroke-width="1.5"/>
+    <circle cx="168" cy="105" r="3" fill="#FFD27A"/><path d="m126 121 8-6m7-11 8-6" stroke="#E9F8F9" stroke-opacity=".75" stroke-width="2" stroke-linecap="round"/>
+  </g>
 </svg>

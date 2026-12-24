@@ -2,12 +2,12 @@ import { renderEquipmentLegend, renderGameBoard, renderStats, renderStatus } fro
 
 // The equipment catalog is local to the project; no network calls are needed.
 const equipment = [
-  { name: "Kinetic Gauntlet", icon: "./assets/equipment/kinetic-gauntlet.svg", glow: "rgba(92, 204, 255, 0.35)" },
-  { name: "Pulse Shield", icon: "./assets/equipment/pulse-shield.svg", glow: "rgba(107, 148, 255, 0.36)" },
-  { name: "Plasma Visor", icon: "./assets/equipment/plasma-visor.svg", glow: "rgba(184, 112, 255, 0.35)" },
-  { name: "Grappling Hook", icon: "./assets/equipment/grappling-hook.svg", glow: "rgba(255, 177, 91, 0.34)" },
-  { name: "Energy Core", icon: "./assets/equipment/energy-core.svg", glow: "rgba(90, 245, 208, 0.34)" },
-  { name: "Rocket Boots", icon: "./assets/equipment/rocket-boots.svg", glow: "rgba(255, 111, 143, 0.33)" },
+  { name: "Kinetic Gauntlet", icon: "./assets/equipment/kinetic-gauntlet.png", glow: "rgba(92, 204, 255, 0.35)" },
+  { name: "Pulse Shield", icon: "./assets/equipment/pulse-shield.png", glow: "rgba(107, 148, 255, 0.36)" },
+  { name: "Plasma Visor", icon: "./assets/equipment/plasma-visor.png", glow: "rgba(184, 112, 255, 0.35)" },
+  { name: "Grappling Hook", icon: "./assets/equipment/grappling-hook.png", glow: "rgba(255, 177, 91, 0.34)" },
+  { name: "Energy Core", icon: "./assets/equipment/energy-core.png", glow: "rgba(90, 245, 208, 0.34)" },
+  { name: "Rocket Boots", icon: "./assets/equipment/rocket-boots.png", glow: "rgba(255, 111, 143, 0.33)" },
 ];
 
 const boardSize = 8;
