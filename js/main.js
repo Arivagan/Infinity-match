@@ -187,6 +187,7 @@ async function trySwap(first, second) {
   renderStats(elements, state);
 
   let cascadeCount = 0;
+  let cascadeLimitReached = false;
   const cascadeSteps = resolveCascadeSteps(state.board, newMatches, equipment.length);
 
   for (const step of cascadeSteps) {
@@ -219,12 +220,19 @@ async function trySwap(first, second) {
       drawBoard({ spawnOffsets: getSpawnOffsets(step.newTiles) });
       await wait(refillAnimationTime);
     }
+
+    if (step.phase === "stabilize") {
+      cascadeLimitReached = true;
+      drawBoard();
+    }
   }
 
-  // The cascade generator returns only after a full-board scan finds no runs.
+  // The generator stops after a stable scan or its safety fallback.
   setBusy(false);
   if (state.moves === 0) {
     renderStatus(elements.status, "No moves remain · restart to play again");
+  } else if (cascadeLimitReached) {
+    renderStatus(elements.status, "Cascade limit reached · board stabilized");
   } else if (cascadeCount > 0) {
     const cascadeWord = cascadeCount === 1 ? "cascade" : "cascades";
     renderStatus(elements.status, `Board stable · ${cascadeCount} ${cascadeWord} resolved`);

@@ -1,5 +1,13 @@
-import { applyGravity, refillBoard, removeMatchedCells } from "./board.js";
+import {
+  applyGravity,
+  createBoardWithoutMatches,
+  refillBoard,
+  removeMatchedCells,
+} from "./board.js";
 import { findMatches, getUniqueMatchedCells } from "./matches.js";
+
+// Allow the player's match plus 24 follow-up cascades before stabilizing.
+const maxCascadeRounds = 25;
 
 /**
  * Yield each resolve step so the UI can animate it before the next change.
@@ -9,8 +17,17 @@ import { findMatches, getUniqueMatchedCells } from "./matches.js";
 export function* resolveCascadeSteps(board, firstMatches, equipmentCount, random = Math.random) {
   let matches = firstMatches;
   let cascadeDepth = 0;
+  let roundsResolved = 0;
 
   while (matches.length > 0) {
+    // Replace a pathological endless chain with a fresh, match-free board.
+    if (roundsResolved >= maxCascadeRounds) {
+      const stableBoard = createBoardWithoutMatches(board.length, equipmentCount, random);
+      board.splice(0, board.length, ...stableBoard);
+      yield { phase: "stabilize", cascadeDepth };
+      return;
+    }
+
     const matchedCells = getUniqueMatchedCells(matches);
     const pointsPerTile = 100 + cascadeDepth * 50;
 
@@ -32,6 +49,7 @@ export function* resolveCascadeSteps(board, firstMatches, equipmentCount, random
 
     // Scan the whole board after refill; any runs become the next cascade.
     matches = findMatches(board);
+    roundsResolved += 1;
     cascadeDepth += 1;
   }
 }
