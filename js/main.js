@@ -14,6 +14,7 @@ import {
   playSpawnEffects,
 } from "./effects.js";
 import { attachBoardInput } from "./input.js";
+import { createLevelSelector } from "./level-select.js";
 import { getLevelConfig, levels } from "./levels.js";
 import {
   normalizePlayerProgress,
@@ -71,6 +72,7 @@ const elements = {
   status: document.querySelector("#game-status"),
   startButton: document.querySelector("#start-game"),
   restartButton: document.querySelector("#restart-game"),
+  levelSelectOpen: document.querySelector("#level-select-open"),
   resultOverlay: document.querySelector("#result-overlay"),
   resultKicker: document.querySelector("#result-kicker"),
   resultTitle: document.querySelector("#result-title"),
@@ -104,6 +106,11 @@ let pendingPlayerProfile = null;
 let pendingProgressSave = null;
 let progressSaveTimer = null;
 let progressSaveInFlight = false;
+let levelSelector = null;
+
+function refreshLevelSelector() {
+  levelSelector?.refresh();
+}
 
 /** Draw a fresh, match-free board and reset its selection. */
 function refreshBoard() {
@@ -178,6 +185,7 @@ async function flushProgressSave() {
         ...state.completedLevels,
         ...savedProgress.completedLevels,
       ])].sort((first, second) => first - second);
+      refreshLevelSelector();
       publishCloudSaveStatus(request.uid, "saved");
     }
   } catch (error) {
@@ -235,6 +243,7 @@ function applyPendingPlayerProfile() {
   state.started = false;
   state.isFinished = false;
   state.selectedCell = null;
+  refreshLevelSelector();
 
   elements.startButton.setAttribute("aria-pressed", "false");
   hideResult();
@@ -292,6 +301,7 @@ function startLevel(levelNumber) {
   state.started = true;
   state.isFinished = false;
   state.selectedCell = null;
+  refreshLevelSelector();
 
   elements.startButton.setAttribute("aria-pressed", "true");
   hideResult();
@@ -318,6 +328,7 @@ function showLevelResult(completed) {
       .sort((first, second) => first - second);
     state.highestScore = Math.max(state.highestScore, state.score);
     state.unlockedLevel = Math.max(state.unlockedLevel, Math.min(state.level + 1, levels.length));
+    refreshLevelSelector();
     elements.resultKicker.textContent = state.level === levels.length ? "ALL OPERATIONS COMPLETE" : "MISSION COMPLETE";
     elements.resultTitle.textContent = state.level === levels.length ? "All Levels Complete" : "Level Completed";
     elements.resultMessage.textContent = state.level === levels.length
@@ -421,6 +432,7 @@ function setBusy(isBusy) {
   elements.board.setAttribute("aria-busy", String(isBusy));
   elements.startButton.disabled = isBusy;
   elements.restartButton.disabled = isBusy;
+  elements.levelSelectOpen.disabled = isBusy;
   if (!isBusy && pendingProgressSave) scheduleProgressSave();
 }
 
@@ -590,6 +602,21 @@ function nextLevel() {
 renderEquipmentLegend(elements.legend, equipment);
 refreshBoard();
 attachBoardInput(elements.board, handleTileActivation);
+
+levelSelector = createLevelSelector({
+  overlay: document.querySelector("#level-select-overlay"),
+  dialog: document.querySelector(".level-select-dialog"),
+  content: document.querySelector("#level-select-content"),
+  groupsContainer: document.querySelector("#level-select-groups"),
+  summary: document.querySelector("#level-select-summary"),
+  openButton: elements.levelSelectOpen,
+  closeButton: document.querySelector("#level-select-close"),
+  openButtonCount: document.querySelector("#level-select-open-count"),
+  levels,
+  getProgress: () => state,
+  canOpen: () => !state.isBusy && !state.isFinished,
+  onSelect: (level) => startLevel(level.id),
+});
 
 elements.startButton.addEventListener("click", startGame);
 elements.restartButton.addEventListener("click", restartGame);

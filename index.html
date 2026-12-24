@@ -184,6 +184,17 @@
                   <span class="restart-symbol" aria-hidden="true">↻</span>
                   <span>Retry level</span>
                 </button>
+                <button
+                  class="button button-secondary level-select-open"
+                  id="level-select-open"
+                  type="button"
+                  aria-haspopup="dialog"
+                  aria-controls="level-select-overlay"
+                >
+                  <span class="level-select-symbol" aria-hidden="true">▦</span>
+                  <span>Level select</span>
+                  <span class="level-select-open-count" id="level-select-open-count">01 / 100</span>
+                </button>
               </div>
             </section>
 
@@ -197,6 +208,35 @@
           </aside>
         </div>
       </main>
+
+      <div class="level-select-overlay" id="level-select-overlay" hidden aria-hidden="true">
+        <section
+          class="level-select-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="level-select-title"
+          aria-describedby="level-select-description"
+          tabindex="-1"
+        >
+          <header class="level-select-header">
+            <div>
+              <p class="level-select-kicker">MISSION ARCHIVE · 100 OPERATIONS</p>
+              <h2 id="level-select-title">Choose your level</h2>
+              <p id="level-select-description" class="level-select-description">
+                Select any unlocked operation. Your current attempt will restart with that level’s settings.
+              </p>
+            </div>
+            <button class="level-select-close" id="level-select-close" type="button" aria-label="Close level selection">
+              <span aria-hidden="true">×</span>
+            </button>
+          </header>
+          <div class="level-select-summary" id="level-select-summary" aria-live="polite"></div>
+          <div class="level-select-content" id="level-select-content">
+            <div class="level-select-groups" id="level-select-groups"></div>
+          </div>
+          <p class="level-select-footnote"><span class="level-select-key">ESC</span> Close this screen · Locked levels unlock as you complete operations</p>
+        </section>
+      </div>
 
       <div class="result-overlay" id="result-overlay" hidden aria-hidden="true">
         <section
