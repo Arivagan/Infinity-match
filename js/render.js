@@ -1,5 +1,6 @@
 // Drawing functions only: this file turns game data into visible page elements.
 import { getChallengeProgress } from "./challenge-progress.js";
+import { ENERGY_BOMB, isEnergyBomb } from "./energy-bomb.js";
 
 /** Draw the board and apply optional selection, match, and swap-animation states. */
 export function renderGameBoard(boardElement, board, equipment, options = {}) {
@@ -19,7 +20,8 @@ export function renderGameBoard(boardElement, board, equipment, options = {}) {
 
   board.forEach((row, rowIndex) => {
     row.forEach((equipmentIndex, columnIndex) => {
-      const item = equipmentIndex == null ? null : equipment[equipmentIndex];
+      const isBomb = isEnergyBomb(equipmentIndex);
+      const item = typeof equipmentIndex === "number" ? equipment[equipmentIndex] : null;
       const tile = document.createElement("button");
       const cellKey = `${rowIndex},${columnIndex}`;
       const isSelected =
@@ -71,16 +73,18 @@ export function renderGameBoard(boardElement, board, equipment, options = {}) {
         return;
       }
 
-      tile.setAttribute(
-        "aria-label",
-        item
+      tile.setAttribute("aria-label", isBomb
+        ? `Energy Bomb, row ${rowIndex + 1}, column ${columnIndex + 1}${isMarkedTarget ? ", marked target" : ""}, swap with adjacent equipment to detonate a 3 by 3 blast`
+        : item
           ? `${item.name}, row ${rowIndex + 1}, column ${columnIndex + 1}${isMarkedTarget ? ", marked target" : ""}`
-          : `Empty cell, row ${rowIndex + 1}, column ${columnIndex + 1}`,
-      );
+          : `Empty cell, row ${rowIndex + 1}, column ${columnIndex + 1}`);
       if (isMarkedTarget) tile.dataset.markedTarget = "true";
       if (item) {
         tile.dataset.equipmentType = String(equipmentIndex);
         tile.style.setProperty("--tile-glow", item.glow);
+      } else if (isBomb) {
+        tile.dataset.specialTile = ENERGY_BOMB;
+        tile.classList.add("is-energy-bomb");
       } else {
         tile.classList.add("is-empty");
       }
@@ -108,6 +112,11 @@ export function renderGameBoard(boardElement, board, equipment, options = {}) {
         icon.width = 72;
         icon.height = 72;
         tile.append(icon);
+      } else if (isBomb) {
+        const orb = document.createElement("span");
+        orb.className = "energy-bomb-orb";
+        orb.setAttribute("aria-hidden", "true");
+        tile.append(orb);
       }
 
       cells.append(tile);

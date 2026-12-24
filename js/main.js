@@ -10,10 +10,12 @@ import {
   playFallingParticles,
   playGameOverEffects,
   playLevelCompletedEffects,
+  playEnergyBombExplosion,
   playMatchExplosion,
   playPowerLightning,
   playSpawnEffects,
 } from "./effects.js";
+import { isEnergyBomb, isEquipmentTile } from "./energy-bomb.js";
 import { attachBoardInput } from "./input.js";
 import { createLevelSelector } from "./level-select.js";
 import { getChallengeOutcome, getChallengeProgress } from "./challenge-progress.js";
@@ -496,6 +498,13 @@ async function trySwap(first, second) {
 
   const matchesBeforeSwap = findMatches(state.board, state.obstacles);
   const swapOffsets = getSwapOffsets(first, second);
+  const firstTile = state.board[first.row][first.column];
+  const secondTile = state.board[second.row][second.column];
+  const activatedBombPosition = isEnergyBomb(firstTile) && isEquipmentTile(secondTile, equipment.length)
+    ? second
+    : isEnergyBomb(secondTile) && isEquipmentTile(firstTile, equipment.length)
+      ? first
+      : null;
   if (!swapCells(state.board, first, second, state.obstacles)) {
     setBusy(false);
     return;
@@ -509,7 +518,7 @@ async function trySwap(first, second) {
   drawBoard({ swapOffsets });
   await wait(swapAnimationTime);
 
-  if (newMatches.length === 0) {
+  if (newMatches.length === 0 && !activatedBombPosition) {
     // An invalid swap returns to the exact board arrangement it started from.
     swapCells(state.board, first, second, state.obstacles);
     state.markedCells = swapMarkedCells(state.markedCells, first, second);
@@ -533,6 +542,10 @@ async function trySwap(first, second) {
     equipment.length,
     Math.random,
     state.obstacles,
+    {
+      activatedBombs: activatedBombPosition ? [activatedBombPosition] : [],
+      preferredBombPosition: second,
+    },
   );
 
   for (const step of cascadeSteps) {
@@ -557,7 +570,11 @@ async function trySwap(first, second) {
         matchedCells: matchedCellKeys,
         damagedObstacleCells: new Set(step.damagedBarriers.map(getCellKey)),
       });
-      const matchName = step.cascadeDepth === 0 ? "Match" : `Cascade ${step.cascadeDepth}`;
+      const matchName = step.detonatedBombs.length > 0
+        ? "Energy Bomb"
+        : step.cascadeDepth === 0
+          ? "Match"
+          : `Cascade ${step.cascadeDepth}`;
       const bonus = step.cascadeDepth * 50;
       const bonusText = bonus > 0 ? ` · +${bonus} cascade bonus per tile` : "";
       const countText = state.levelConfig.challenge.objective.type === "match-count"
@@ -570,8 +587,14 @@ async function trySwap(first, second) {
         elements.status,
         `${matchName} · ${step.matchedCells.length} tiles · +${step.pointsEarned} points${bonusText}${countText}${areaText}${barrierDamageText}`,
       );
-      playMatchExplosion(elements.board, step.matchedCells);
-      if (step.powerfulMatch) playPowerLightning(elements.board, step.matchedCells);
+      if (step.detonatedBombs.length > 0) {
+        playEnergyBombExplosion(elements.board, step.detonatedBombs, step.explosionCells);
+      } else {
+        playMatchExplosion(elements.board, step.matchedCells);
+      }
+      if (step.powerfulMatch && step.matchedGroupCells.length > 0) {
+        playPowerLightning(elements.board, step.matchedGroupCells);
+      }
       await wait(matchHighlightTime);
       animateTileRemoval(elements.board, matchedCellKeys);
       await wait(removalAnimationTime);

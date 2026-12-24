@@ -1,4 +1,5 @@
 // Match functions are pure: they inspect board data and do not change it.
+import { isEnergyBomb, isEquipmentTile } from "./energy-bomb.js";
 
 /** Return every horizontal and vertical run of three or more equal types. */
 export function findMatches(board, obstacles = null) {
@@ -9,7 +10,7 @@ export function findMatches(board, obstacles = null) {
     let column = 0;
 
     while (column < board[row].length) {
-      if (obstacles?.[row]?.[column] || board[row][column] == null) {
+      if (obstacles?.[row]?.[column] || board[row][column] == null || isEnergyBomb(board[row][column])) {
         column += 1;
         continue;
       }
@@ -21,6 +22,7 @@ export function findMatches(board, obstacles = null) {
         end < board[row].length &&
         !obstacles?.[row]?.[end] &&
         board[row][end] != null &&
+        !isEnergyBomb(board[row][end]) &&
         board[row][end] === type
       ) {
         end += 1;
@@ -44,7 +46,7 @@ export function findMatches(board, obstacles = null) {
     let row = 0;
 
     while (row < board.length) {
-      if (obstacles?.[row]?.[column] || board[row][column] == null) {
+      if (obstacles?.[row]?.[column] || board[row][column] == null || isEnergyBomb(board[row][column])) {
         row += 1;
         continue;
       }
@@ -56,6 +58,7 @@ export function findMatches(board, obstacles = null) {
         end < board.length &&
         !obstacles?.[end]?.[column] &&
         board[end][column] != null &&
+        !isEnergyBomb(board[end][column]) &&
         board[end][column] === type
       ) {
         end += 1;
@@ -179,6 +182,9 @@ export function findValidSwaps(board, obstacles = null) {
 
         const firstType = board[row][column];
         const secondType = board[nextRow][nextColumn];
+        const isBombActivation =
+          (isEnergyBomb(firstType) && isEquipmentTile(secondType, 6)) ||
+          (isEnergyBomb(secondType) && isEquipmentTile(firstType, 6));
         board[row][column] = board[nextRow][nextColumn];
         board[nextRow][nextColumn] = firstType;
         const createdMatches = findNewMatches(
@@ -189,7 +195,7 @@ export function findValidSwaps(board, obstacles = null) {
         board[nextRow][nextColumn] = board[row][column];
         board[row][column] = firstType;
 
-        if (createdMatches.length > 0) {
+        if (isBombActivation || createdMatches.length > 0) {
           validSwaps.push({
             first: { row, column },
             second: { row: nextRow, column: nextColumn },

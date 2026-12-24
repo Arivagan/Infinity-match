@@ -93,6 +93,45 @@ export function playMatchExplosion(boardElement, matchedCells) {
   addScreenGlow(layer, "is-match-glow");
 }
 
+/** Expand a blue-violet pulse from each bomb in a bounded chain reaction. */
+export function playEnergyBombExplosion(boardElement, detonatedBombs, affectedCells) {
+  if (detonatedBombs.length === 0 || motionIsReduced()) return;
+
+  const layer = getParticleLayer();
+  const colors = ["#71e4ff", "#a88aff", "#f4d1ff"];
+  const centers = detonatedBombs.slice(0, 8)
+    .map((bomb) => ({ bomb, center: getCellCenter(boardElement, bomb) }))
+    .filter(({ center }) => center);
+  if (centers.length === 0) return;
+
+  centers.forEach(({ bomb, center }) => {
+    const tile = boardElement.querySelector(
+      `[data-row="${bomb.row}"][data-column="${bomb.column}"]`,
+    );
+    const ring = document.createElement("i");
+    ring.className = "effect-energy-bomb-ring";
+    ring.style.left = `${center.x}px`;
+    ring.style.top = `${center.y}px`;
+    ring.style.setProperty("--bomb-ring-size", `${Math.max(64, (tile?.getBoundingClientRect().width ?? 40) * 3.2)}px`);
+    layer.append(ring);
+    removeAfter(ring, 620);
+  });
+
+  const sparkBudget = Math.min(40, Math.max(16, affectedCells.length * 2));
+  centers.forEach(({ center }, centerIndex) => {
+    const sparksForCenter = Math.ceil(sparkBudget / centers.length);
+    for (let index = 0; index < sparksForCenter; index += 1) {
+      addParticle(layer, center.x, center.y, colors, "is-bomb-spark");
+    }
+    // Keep the final chain center visually distinct even on dense boards.
+    if (centerIndex === 0 && centers.length > 1) {
+      addParticle(layer, center.x, center.y, colors, "is-bomb-spark");
+    }
+  });
+
+  addScreenGlow(layer, "is-energy-bomb-glow");
+}
+
 /** Add quick electric links for a four-tile or crossing match. */
 export function playPowerLightning(boardElement, matchedCells) {
   if (matchedCells.length < 4 || motionIsReduced()) return;
