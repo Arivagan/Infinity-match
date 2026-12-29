@@ -11,6 +11,7 @@ import {
   playGameOverEffects,
   playLevelCompletedEffects,
   playEnergyBombExplosion,
+  playCosmicOrbActivation,
   playLightningActivation,
   playMatchExplosion,
   playPowerLightning,
@@ -18,6 +19,7 @@ import {
 } from "./effects.js";
 import { isEnergyBomb, isEquipmentTile } from "./energy-bomb.js";
 import { isLightningTile } from "./lightning.js";
+import { isCosmicOrb } from "./cosmic-orb.js";
 import { attachBoardInput } from "./input.js";
 import { createLevelSelector } from "./level-select.js";
 import { getChallengeOutcome, getChallengeProgress } from "./challenge-progress.js";
@@ -502,12 +504,20 @@ async function trySwap(first, second) {
   const swapOffsets = getSwapOffsets(first, second);
   const firstTile = state.board[first.row][first.column];
   const secondTile = state.board[second.row][second.column];
-  const firstIsSpecial = isEnergyBomb(firstTile) || isLightningTile(firstTile);
-  const secondIsSpecial = isEnergyBomb(secondTile) || isLightningTile(secondTile);
-  const activatedSpecialPosition = firstIsSpecial && isEquipmentTile(secondTile, equipment.length)
-    ? second
+  const firstIsSpecial = isEnergyBomb(firstTile) || isLightningTile(firstTile) || isCosmicOrb(firstTile);
+  const secondIsSpecial = isEnergyBomb(secondTile) || isLightningTile(secondTile) || isCosmicOrb(secondTile);
+  const activatedSpecial = firstIsSpecial && isEquipmentTile(secondTile, equipment.length)
+    ? {
+      row: second.row,
+      column: second.column,
+      selectedType: isCosmicOrb(firstTile) ? secondTile : undefined,
+    }
     : secondIsSpecial && isEquipmentTile(firstTile, equipment.length)
-      ? first
+      ? {
+        row: first.row,
+        column: first.column,
+        selectedType: isCosmicOrb(secondTile) ? firstTile : undefined,
+      }
       : null;
   if (!swapCells(state.board, first, second, state.obstacles)) {
     setBusy(false);
@@ -522,7 +532,7 @@ async function trySwap(first, second) {
   drawBoard({ swapOffsets });
   await wait(swapAnimationTime);
 
-  if (newMatches.length === 0 && !activatedSpecialPosition) {
+  if (newMatches.length === 0 && !activatedSpecial) {
     // An invalid swap returns to the exact board arrangement it started from.
     swapCells(state.board, first, second, state.obstacles);
     state.markedCells = swapMarkedCells(state.markedCells, first, second);
@@ -547,7 +557,7 @@ async function trySwap(first, second) {
     Math.random,
     state.obstacles,
     {
-      activatedSpecials: activatedSpecialPosition ? [activatedSpecialPosition] : [],
+      activatedSpecials: activatedSpecial ? [activatedSpecial] : [],
       preferredSpecialPosition: second,
     },
   );
@@ -574,8 +584,14 @@ async function trySwap(first, second) {
         matchedCells: matchedCellKeys,
         damagedObstacleCells: new Set(step.damagedBarriers.map(getCellKey)),
       });
-      const matchName = step.detonatedBombs.length > 0 && step.triggeredLightnings.length > 0
-        ? "Power Chain"
+      const hasCosmicOrbEffect = step.cosmicOrbEffects.length > 0;
+      const hasOtherPowerEffect = step.detonatedBombs.length > 0 || step.triggeredLightnings.length > 0;
+      const matchName = hasCosmicOrbEffect && hasOtherPowerEffect
+        ? "Cosmic Chain"
+        : hasCosmicOrbEffect
+          ? "Cosmic Orb"
+          : step.detonatedBombs.length > 0 && step.triggeredLightnings.length > 0
+            ? "Power Chain"
         : step.detonatedBombs.length > 0
           ? "Energy Bomb"
           : step.triggeredLightnings.length > 0
@@ -601,7 +617,14 @@ async function trySwap(first, second) {
       if (step.triggeredLightnings.length > 0) {
         playLightningActivation(elements.board, step.lightningBeams);
       }
-      if (step.detonatedBombs.length === 0 && step.triggeredLightnings.length === 0) {
+      if (step.cosmicOrbEffects.length > 0) {
+        playCosmicOrbActivation(elements.board, step.cosmicOrbEffects);
+      }
+      if (
+        step.detonatedBombs.length === 0 &&
+        step.triggeredLightnings.length === 0 &&
+        step.cosmicOrbEffects.length === 0
+      ) {
         playMatchExplosion(elements.board, step.matchedCells);
       }
       if (step.powerfulMatch && step.matchedGroupCells.length > 0) {

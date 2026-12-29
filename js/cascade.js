@@ -16,10 +16,57 @@ import {
 } from "./obstacles.js";
 import { ENERGY_BOMB, isEquipmentTile } from "./energy-bomb.js";
 import { HORIZONTAL_LIGHTNING, VERTICAL_LIGHTNING } from "./lightning.js";
+import { COSMIC_ORB } from "./cosmic-orb.js";
 import { collectSpecialPowerEffects } from "./special-powers.js";
 
 // Allow the player's match plus 24 follow-up cascades before stabilizing.
 const maxCascadeRounds = 25;
+
+/** Find T or L shapes made by an intersecting horizontal and vertical run. */
+function findCosmicOrbPatterns(group, matches) {
+  const groupKeys = new Set(group.cells.map(({ row, column }) => `${row},${column}`));
+  const belongsToGroup = (match) =>
+    match.type === group.type &&
+    match.cells.every(({ row, column }) => groupKeys.has(`${row},${column}`));
+  const horizontalRuns = matches.filter((match) => match.direction === "horizontal" && belongsToGroup(match));
+  const verticalRuns = matches.filter((match) => match.direction === "vertical" && belongsToGroup(match));
+  const patterns = [];
+
+  horizontalRuns.forEach((horizontal) => {
+    verticalRuns.forEach((vertical) => {
+      const intersection = horizontal.cells.find((cell) =>
+        vertical.cells.some((other) => other.row === cell.row && other.column === cell.column),
+      );
+      if (!intersection) return;
+
+      const horizontalColumns = horizontal.cells.map(({ column }) => column);
+      const verticalRows = vertical.cells.map(({ row }) => row);
+      const isHorizontalEndpoint =
+        intersection.column === Math.min(...horizontalColumns) ||
+        intersection.column === Math.max(...horizontalColumns);
+      const isVerticalEndpoint =
+        intersection.row === Math.min(...verticalRows) ||
+        intersection.row === Math.max(...verticalRows);
+      const isLShape = isHorizontalEndpoint && isVerticalEndpoint;
+      const isTShape = isHorizontalEndpoint !== isVerticalEndpoint;
+      if (!isLShape && !isTShape) return;
+
+      const patternCells = new Map();
+      [...horizontal.cells, ...vertical.cells].forEach((cell) => {
+        patternCells.set(`${cell.row},${cell.column}`, cell);
+      });
+      if (patternCells.size < 5) return;
+
+      patterns.push({
+        shape: isLShape ? "L" : "T",
+        intersection,
+        cells: [...patternCells.values()],
+      });
+    });
+  });
+
+  return patterns;
+}
 
 /**
  * Yield each resolve step so the UI can animate it before the next change.
@@ -55,6 +102,7 @@ export function* resolveCascadeSteps(
     const allMatchedCells = getUniqueMatchedCells(matches);
     const createdBombs = [];
     const createdLightnings = [];
+    const createdCosmicOrbs = [];
 
     matchGroups.forEach((group) => {
       const groupKeys = new Set(group.cells.map(({ row, column }) => `${row},${column}`));
@@ -92,6 +140,31 @@ export function* resolveCascadeSteps(
         return;
       }
 
+      const cosmicOrbPatterns = findCosmicOrbPatterns(group, matches);
+      if (cosmicOrbPatterns.length > 0) {
+        const preferredPosition = cascadeDepth === 0
+          ? options.preferredSpecialPosition ?? options.preferredBombPosition
+          : null;
+        const selectedPattern = cosmicOrbPatterns.find((pattern) =>
+          preferredPosition && pattern.cells.some(
+            ({ row, column }) => row === preferredPosition.row && column === preferredPosition.column,
+          ),
+        ) ?? cosmicOrbPatterns.reduce((largest, pattern) =>
+          pattern.cells.length > largest.cells.length ? pattern : largest,
+        );
+        const orbCell = preferredPosition && selectedPattern.cells.some(
+          ({ row, column }) => row === preferredPosition.row && column === preferredPosition.column,
+        )
+          ? preferredPosition
+          : selectedPattern.intersection;
+        const key = `${orbCell.row},${orbCell.column}`;
+        if (createdCosmicOrbs.some((orb) => `${orb.row},${orb.column}` === key)) return;
+
+        board[orbCell.row][orbCell.column] = COSMIC_ORB;
+        createdCosmicOrbs.push({ ...orbCell, shape: selectedPattern.shape });
+        return;
+      }
+
       if (group.cells.length < 4) return;
       const preferredPosition = cascadeDepth === 0
         ? options.preferredSpecialPosition ?? options.preferredBombPosition
@@ -119,7 +192,8 @@ export function* resolveCascadeSteps(
     });
 
     const protectedSpecialKeys = new Set(
-      [...createdBombs, ...createdLightnings].map(({ row, column }) => `${row},${column}`),
+      [...createdBombs, ...createdLightnings, ...createdCosmicOrbs]
+        .map(({ row, column }) => `${row},${column}`),
     );
     const matchClearCells = allMatchedCells.filter(
       ({ row, column }) => !protectedSpecialKeys.has(`${row},${column}`),
@@ -129,6 +203,7 @@ export function* resolveCascadeSteps(
       pendingSpecials,
       obstacles,
       protectedSpecialKeys,
+      equipmentCount,
     );
     pendingSpecials = [];
 
@@ -169,15 +244,18 @@ export function* resolveCascadeSteps(
       matchedGroupCells: allMatchedCells,
       createdBombs,
       createdLightnings,
+      createdCosmicOrbs,
       detonatedBombs: specialEffects.detonatedBombs,
       triggeredLightnings: specialEffects.triggeredLightnings,
+      cosmicOrbEffects: specialEffects.cosmicOrbEffects,
       lightningBeams: specialEffects.beams,
       explosionCells: specialEffects.cells,
       scoredTileCount,
       damagedBarriers: barrierDamage.damagedCells,
       destroyedBarriers: barrierDamage.destroyedCells,
       powerfulMatch: matches.length > 1 || allMatchedCells.length >= 4 ||
-        specialEffects.detonatedBombs.length > 0 || specialEffects.triggeredLightnings.length > 0,
+        specialEffects.detonatedBombs.length > 0 || specialEffects.triggeredLightnings.length > 0 ||
+        specialEffects.cosmicOrbEffects.length > 0,
       pointsPerTile,
       pointsEarned: scoredTileCount * pointsPerTile,
     };

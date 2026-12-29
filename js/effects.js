@@ -132,6 +132,52 @@ export function playEnergyBombExplosion(boardElement, detonatedBombs, affectedCe
   addScreenGlow(layer, "is-energy-bomb-glow");
 }
 
+/** Expand an astral pulse and sparkle across the equipment cleared by Orbs. */
+export function playCosmicOrbActivation(boardElement, orbEffects) {
+  if (orbEffects.length === 0 || motionIsReduced()) return;
+
+  const layer = getParticleLayer();
+  const colors = ["#9ceeff", "#a88aff", "#ffe2a0", "#f4f3ff"];
+  const targetPoints = [];
+  const visibleOrbs = orbEffects.slice(0, 6);
+
+  visibleOrbs.forEach((orbEffect) => {
+    const center = getCellCenter(boardElement, orbEffect);
+    if (!center) return;
+
+    const tile = boardElement.querySelector(
+      `[data-row="${orbEffect.row}"][data-column="${orbEffect.column}"]`,
+    );
+    const ringSize = Math.max(58, (tile?.getBoundingClientRect().width ?? 38) * 3.4);
+    const ring = document.createElement("i");
+    ring.className = "effect-cosmic-orb-ring";
+    ring.style.left = `${center.x}px`;
+    ring.style.top = `${center.y}px`;
+    ring.style.setProperty("--cosmic-ring-size", `${ringSize}px`);
+    layer.append(ring);
+    removeAfter(ring, 680);
+
+    for (let index = 0; index < 4; index += 1) {
+      addParticle(layer, center.x, center.y, colors, "is-cosmic-spark");
+    }
+
+    const equipmentCells = orbEffect.cells.filter(
+      (cell) => cell.row !== orbEffect.row || cell.column !== orbEffect.column,
+    );
+    const sampleStep = Math.max(1, Math.ceil(equipmentCells.length / 4));
+    equipmentCells.forEach((cell, index) => {
+      if (index % sampleStep !== 0) return;
+      const point = getCellCenter(boardElement, cell);
+      if (point) targetPoints.push(point);
+    });
+  });
+
+  targetPoints.slice(0, 24).forEach((point) => {
+    addParticle(layer, point.x, point.y, colors, "is-cosmic-spark");
+  });
+  addScreenGlow(layer, "is-cosmic-orb-glow");
+}
+
 /** Flash each bounded Lightning beam and add a small set of impact sparks. */
 export function playLightningActivation(boardElement, beams) {
   if (beams.length === 0 || motionIsReduced()) return;

@@ -1,5 +1,6 @@
 import { collectEnergyBombExplosion, isEnergyBomb } from "./energy-bomb.js";
 import { collectLightningBeam, isLightningTile } from "./lightning.js";
+import { collectCosmicOrbClear, isCosmicOrb } from "./cosmic-orb.js";
 
 /** Resolve a bounded chain of bombs and Lightning reached by their clear areas. */
 export function collectSpecialPowerEffects(
@@ -7,6 +8,7 @@ export function collectSpecialPowerEffects(
   initialSpecials = [],
   obstacles = null,
   protectedCellKeys = new Set(),
+  equipmentCount = 6,
 ) {
   const pending = [...initialSpecials];
   const queuedKeys = new Set(pending.map(({ row, column }) => `${row},${column}`));
@@ -14,6 +16,7 @@ export function collectSpecialPowerEffects(
   const cells = new Map();
   const detonatedBombs = new Map();
   const triggeredLightnings = new Map();
+  const cosmicOrbEffects = [];
   const beams = [];
   const directBarrierCells = new Map();
 
@@ -25,7 +28,7 @@ export function collectSpecialPowerEffects(
       visitedKeys.has(key) ||
       protectedCellKeys.has(key) ||
       obstacles?.[cell.row]?.[cell.column] ||
-      (!isEnergyBomb(tile) && !isLightningTile(tile))
+      (!isEnergyBomb(tile) && !isLightningTile(tile) && !isCosmicOrb(tile))
     ) return;
 
     pending.push({ row: cell.row, column: cell.column });
@@ -53,6 +56,23 @@ export function collectSpecialPowerEffects(
       continue;
     }
 
+    if (isCosmicOrb(tile)) {
+      visitedKeys.add(key);
+      const orbEffect = collectCosmicOrbClear(
+        board,
+        special,
+        special.selectedType,
+        equipmentCount,
+        obstacles,
+      );
+      cosmicOrbEffects.push({ ...special, selectedType: orbEffect.selectedType, cells: orbEffect.cells });
+      orbEffect.cells.forEach((cell) => {
+        cells.set(`${cell.row},${cell.column}`, cell);
+        queueSpecialAt(cell);
+      });
+      continue;
+    }
+
     if (!isLightningTile(tile)) continue;
     visitedKeys.add(key);
     const beam = collectLightningBeam(board, special, obstacles, protectedCellKeys);
@@ -69,6 +89,7 @@ export function collectSpecialPowerEffects(
     cells: [...cells.values()],
     detonatedBombs: [...detonatedBombs.values()],
     triggeredLightnings: [...triggeredLightnings.values()],
+    cosmicOrbEffects,
     beams,
     directBarrierCells: [...directBarrierCells.values()],
   };

@@ -1,6 +1,7 @@
 // Match functions are pure: they inspect board data and do not change it.
 import { isEnergyBomb, isEquipmentTile } from "./energy-bomb.js";
 import { isLightningTile } from "./lightning.js";
+import { isCosmicOrb } from "./cosmic-orb.js";
 
 /** Return every horizontal and vertical run of three or more equal types. */
 export function findMatches(board, obstacles = null) {
@@ -15,7 +16,8 @@ export function findMatches(board, obstacles = null) {
         obstacles?.[row]?.[column] ||
         board[row][column] == null ||
         isEnergyBomb(board[row][column]) ||
-        isLightningTile(board[row][column])
+        isLightningTile(board[row][column]) ||
+        isCosmicOrb(board[row][column])
       ) {
         column += 1;
         continue;
@@ -30,6 +32,7 @@ export function findMatches(board, obstacles = null) {
         board[row][end] != null &&
         !isEnergyBomb(board[row][end]) &&
         !isLightningTile(board[row][end]) &&
+        !isCosmicOrb(board[row][end]) &&
         board[row][end] === type
       ) {
         end += 1;
@@ -57,7 +60,8 @@ export function findMatches(board, obstacles = null) {
         obstacles?.[row]?.[column] ||
         board[row][column] == null ||
         isEnergyBomb(board[row][column]) ||
-        isLightningTile(board[row][column])
+        isLightningTile(board[row][column]) ||
+        isCosmicOrb(board[row][column])
       ) {
         row += 1;
         continue;
@@ -72,6 +76,7 @@ export function findMatches(board, obstacles = null) {
         board[end][column] != null &&
         !isEnergyBomb(board[end][column]) &&
         !isLightningTile(board[end][column]) &&
+        !isCosmicOrb(board[end][column]) &&
         board[end][column] === type
       ) {
         end += 1;
@@ -201,6 +206,9 @@ export function findValidSwaps(board, obstacles = null) {
         const isLightningActivation =
           (isLightningTile(firstType) && isEquipmentTile(secondType, 6)) ||
           (isLightningTile(secondType) && isEquipmentTile(firstType, 6));
+        const isCosmicOrbActivation =
+          (isCosmicOrb(firstType) && isEquipmentTile(secondType, 6)) ||
+          (isCosmicOrb(secondType) && isEquipmentTile(firstType, 6));
         board[row][column] = board[nextRow][nextColumn];
         board[nextRow][nextColumn] = firstType;
         const createdMatches = findNewMatches(
@@ -211,7 +219,7 @@ export function findValidSwaps(board, obstacles = null) {
         board[nextRow][nextColumn] = board[row][column];
         board[row][column] = firstType;
 
-        if (isBombActivation || isLightningActivation || createdMatches.length > 0) {
+        if (isBombActivation || isLightningActivation || isCosmicOrbActivation || createdMatches.length > 0) {
           validSwaps.push({
             first: { row, column },
             second: { row: nextRow, column: nextColumn },

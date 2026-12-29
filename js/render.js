@@ -2,6 +2,7 @@
 import { getChallengeProgress } from "./challenge-progress.js";
 import { ENERGY_BOMB, isEnergyBomb } from "./energy-bomb.js";
 import { getLightningDirection, isLightningTile } from "./lightning.js";
+import { COSMIC_ORB, isCosmicOrb } from "./cosmic-orb.js";
 
 /** Draw the board and apply optional selection, match, and swap-animation states. */
 export function renderGameBoard(boardElement, board, equipment, options = {}) {
@@ -23,6 +24,7 @@ export function renderGameBoard(boardElement, board, equipment, options = {}) {
     row.forEach((equipmentIndex, columnIndex) => {
       const isBomb = isEnergyBomb(equipmentIndex);
       const isLightning = isLightningTile(equipmentIndex);
+      const isCosmic = isCosmicOrb(equipmentIndex);
       const lightningDirection = getLightningDirection(equipmentIndex);
       const item = typeof equipmentIndex === "number" ? equipment[equipmentIndex] : null;
       const tile = document.createElement("button");
@@ -80,6 +82,8 @@ export function renderGameBoard(boardElement, board, equipment, options = {}) {
         ? `Energy Bomb, row ${rowIndex + 1}, column ${columnIndex + 1}${isMarkedTarget ? ", marked target" : ""}, swap with adjacent equipment to detonate a 3 by 3 blast`
         : isLightning
           ? `${lightningDirection} Lightning tile, row ${rowIndex + 1}, column ${columnIndex + 1}${isMarkedTarget ? ", marked target" : ""}, swap with adjacent equipment to clear its ${lightningDirection === "horizontal" ? "row" : "column"}`
+        : isCosmic
+          ? `Cosmic Orb, row ${rowIndex + 1}, column ${columnIndex + 1}${isMarkedTarget ? ", marked target" : ""}, swap with adjacent equipment to clear all matching equipment`
         : item
           ? `${item.name}, row ${rowIndex + 1}, column ${columnIndex + 1}${isMarkedTarget ? ", marked target" : ""}`
           : `Empty cell, row ${rowIndex + 1}, column ${columnIndex + 1}`);
@@ -93,6 +97,9 @@ export function renderGameBoard(boardElement, board, equipment, options = {}) {
       } else if (isLightning) {
         tile.dataset.specialTile = equipmentIndex;
         tile.classList.add("is-lightning-tile", `is-lightning-${lightningDirection}`);
+      } else if (isCosmic) {
+        tile.dataset.specialTile = COSMIC_ORB;
+        tile.classList.add("is-cosmic-orb");
       } else {
         tile.classList.add("is-empty");
       }
@@ -130,6 +137,11 @@ export function renderGameBoard(boardElement, board, equipment, options = {}) {
         bolt.className = "lightning-tile-bolt";
         bolt.setAttribute("aria-hidden", "true");
         tile.append(bolt);
+      } else if (isCosmic) {
+        const orb = document.createElement("span");
+        orb.className = "cosmic-orb-icon";
+        orb.setAttribute("aria-hidden", "true");
+        tile.append(orb);
       }
 
       cells.append(tile);
