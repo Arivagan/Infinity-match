@@ -132,6 +132,63 @@ export function playEnergyBombExplosion(boardElement, detonatedBombs, affectedCe
   addScreenGlow(layer, "is-energy-bomb-glow");
 }
 
+/** Flash each bounded Lightning beam and add a small set of impact sparks. */
+export function playLightningActivation(boardElement, beams) {
+  if (beams.length === 0 || motionIsReduced()) return;
+
+  const layer = getParticleLayer();
+  const impactPoints = [];
+  const sparkPoints = [];
+
+  beams.slice(0, 12).forEach((beam) => {
+    const points = beam.cells.map((cell) => getCellCenter(boardElement, cell)).filter(Boolean);
+    if (points.length === 0) return;
+
+    const tile = boardElement.querySelector(
+      `[data-row="${beam.row}"][data-column="${beam.column}"]`,
+    );
+    const cellSize = tile?.getBoundingClientRect().width ?? 36;
+    const axisPoints = beam.direction === "horizontal"
+      ? points.map((point) => point.x)
+      : points.map((point) => point.y);
+    const start = Math.min(...axisPoints);
+    const end = Math.max(...axisPoints);
+    const center = {
+      x: points.reduce((sum, point) => sum + point.x, 0) / points.length,
+      y: points.reduce((sum, point) => sum + point.y, 0) / points.length,
+    };
+    const bolt = document.createElement("i");
+    bolt.className = `effect-lightning-beam is-${beam.direction}`;
+    bolt.style.left = `${center.x}px`;
+    bolt.style.top = `${center.y}px`;
+    bolt.style.width = `${Math.max(cellSize, end - start + cellSize)}px`;
+    layer.append(bolt);
+    removeAfter(bolt, 440);
+
+    const ends = beam.direction === "horizontal"
+      ? points.filter((point) => point.x === start || point.x === end)
+      : points.filter((point) => point.y === start || point.y === end);
+    ends.slice(0, 2).forEach((point) => impactPoints.push(point));
+    points.forEach((point, index) => {
+      if (index % Math.max(1, Math.ceil(points.length / 5)) === 0) sparkPoints.push(point);
+    });
+  });
+
+  impactPoints.slice(0, 18).forEach((point) => {
+    const impact = document.createElement("i");
+    impact.className = "effect-lightning-impact";
+    impact.style.left = `${point.x}px`;
+    impact.style.top = `${point.y}px`;
+    layer.append(impact);
+    removeAfter(impact, 380);
+  });
+
+  sparkPoints.slice(0, 18).forEach((point) => {
+    addParticle(layer, point.x, point.y, ["#d6fbff", "#68d9ff", "#b28bff"], "is-lightning-spark");
+  });
+  addScreenGlow(layer, "is-lightning-glow");
+}
+
 /** Add quick electric links for a four-tile or crossing match. */
 export function playPowerLightning(boardElement, matchedCells) {
   if (matchedCells.length < 4 || motionIsReduced()) return;

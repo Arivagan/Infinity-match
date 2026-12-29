@@ -14,7 +14,9 @@ import {
   getAdjacentBarrierCells,
   removeDestroyedBarriers,
 } from "./obstacles.js";
-import { collectEnergyBombExplosion, ENERGY_BOMB, isEnergyBomb, isEquipmentTile } from "./energy-bomb.js";
+import { ENERGY_BOMB, isEquipmentTile } from "./energy-bomb.js";
+import { HORIZONTAL_LIGHTNING, VERTICAL_LIGHTNING } from "./lightning.js";
+import { collectSpecialPowerEffects } from "./special-powers.js";
 
 // Allow the player's match plus 24 follow-up cascades before stabilizing.
 const maxCascadeRounds = 25;
@@ -35,9 +37,12 @@ export function* resolveCascadeSteps(
   let matches = firstMatches;
   let cascadeDepth = 0;
   let roundsResolved = 0;
-  let pendingBombs = options.activatedBombs ?? [];
+  let pendingSpecials = options.activatedSpecials ?? [
+    ...(options.activatedBombs ?? []),
+    ...(options.activatedLightnings ?? []),
+  ];
 
-  while (matches.length > 0 || pendingBombs.length > 0) {
+  while (matches.length > 0 || pendingSpecials.length > 0) {
     // Replace a pathological endless chain with a fresh, match-free board.
     if (roundsResolved >= maxCascadeRounds) {
       const stableBoard = createBoardWithoutMatches(board.length, equipmentCount, random, obstacles);
@@ -49,14 +54,51 @@ export function* resolveCascadeSteps(
     const matchGroups = getUniqueMatchGroups(matches);
     const allMatchedCells = getUniqueMatchedCells(matches);
     const createdBombs = [];
+    const createdLightnings = [];
 
     matchGroups.forEach((group) => {
-      if (group.cells.length < 4) return;
+      const groupKeys = new Set(group.cells.map(({ row, column }) => `${row},${column}`));
+      const straightLightningMatches = matches.filter((match) =>
+        match.type === group.type &&
+        match.cells.length >= 5 &&
+        match.cells.every(({ row, column }) => groupKeys.has(`${row},${column}`)),
+      );
 
-      const preferredPosition = cascadeDepth === 0 ? options.preferredBombPosition : null;
-      let bombCell = preferredPosition && group.cells.some(
-        ({ row, column }) => row === preferredPosition.row && column === preferredPosition.column,
-      ) ? preferredPosition : null;
+      if (straightLightningMatches.length > 0) {
+        // One qualifying straight run creates one Lightning, even at a crossing.
+        const preferredPosition = cascadeDepth === 0
+          ? options.preferredSpecialPosition ?? options.preferredBombPosition
+          : null;
+        const selectedMatch = straightLightningMatches.find((match) =>
+          preferredPosition && match.cells.some(
+            ({ row, column }) => row === preferredPosition.row && column === preferredPosition.column,
+          ),
+        ) ?? straightLightningMatches.reduce((longest, match) =>
+          match.cells.length > longest.cells.length ? match : longest,
+        );
+        const lightningCell = preferredPosition && selectedMatch.cells.some(
+          ({ row, column }) => row === preferredPosition.row && column === preferredPosition.column,
+        )
+          ? preferredPosition
+          : selectedMatch.cells[Math.floor(selectedMatch.cells.length / 2)];
+        const key = `${lightningCell.row},${lightningCell.column}`;
+        if (createdLightnings.some((tile) => `${tile.row},${tile.column}` === key)) return;
+
+        const lightningType = selectedMatch.direction === "horizontal"
+          ? HORIZONTAL_LIGHTNING
+          : VERTICAL_LIGHTNING;
+        board[lightningCell.row][lightningCell.column] = lightningType;
+        createdLightnings.push({ ...lightningCell, direction: selectedMatch.direction });
+        return;
+      }
+
+      if (group.cells.length < 4) return;
+      const preferredPosition = cascadeDepth === 0
+        ? options.preferredSpecialPosition ?? options.preferredBombPosition
+        : null;
+      let bombCell = preferredPosition && groupKeys.has(`${preferredPosition.row},${preferredPosition.column}`)
+        ? preferredPosition
+        : null;
 
       if (!bombCell) {
         const center = group.cells.reduce(
@@ -76,22 +118,22 @@ export function* resolveCascadeSteps(
       createdBombs.push({ row: bombCell.row, column: bombCell.column });
     });
 
-    const protectedBombKeys = new Set(
-      createdBombs.map(({ row, column }) => `${row},${column}`),
+    const protectedSpecialKeys = new Set(
+      [...createdBombs, ...createdLightnings].map(({ row, column }) => `${row},${column}`),
     );
     const matchClearCells = allMatchedCells.filter(
-      ({ row, column }) => !protectedBombKeys.has(`${row},${column}`),
+      ({ row, column }) => !protectedSpecialKeys.has(`${row},${column}`),
     );
-    const explosion = collectEnergyBombExplosion(
+    const specialEffects = collectSpecialPowerEffects(
       board,
-      pendingBombs,
+      pendingSpecials,
       obstacles,
-      protectedBombKeys,
+      protectedSpecialKeys,
     );
-    pendingBombs = [];
+    pendingSpecials = [];
 
     const clearCellsByKey = new Map();
-    [...matchClearCells, ...explosion.cells].forEach((cell) => {
+    [...matchClearCells, ...specialEffects.cells].forEach((cell) => {
       clearCellsByKey.set(`${cell.row},${cell.column}`, cell);
     });
     const matchedCells = [...clearCellsByKey.values()];
@@ -99,16 +141,23 @@ export function* resolveCascadeSteps(
     allMatchedCells.forEach((cell) => {
       barrierSourcesByKey.set(`${cell.row},${cell.column}`, cell);
     });
-    explosion.cells.forEach((cell) => {
+    specialEffects.cells.forEach((cell) => {
       if (isEquipmentTile(board[cell.row][cell.column], equipmentCount)) {
         barrierSourcesByKey.set(`${cell.row},${cell.column}`, cell);
       }
     });
-    const barrierCells = getAdjacentBarrierCells(obstacles, [...barrierSourcesByKey.values()]);
+    const barrierCellsByKey = new Map(
+      getAdjacentBarrierCells(obstacles, [...barrierSourcesByKey.values()])
+        .map((cell) => [`${cell.row},${cell.column}`, cell]),
+    );
+    specialEffects.directBarrierCells.forEach((cell) => {
+      barrierCellsByKey.set(`${cell.row},${cell.column}`, cell);
+    });
+    const barrierCells = [...barrierCellsByKey.values()];
     const barrierDamage = damageEnergyBarriers(obstacles, barrierCells);
     const pointsPerTile = 100 + cascadeDepth * 50;
     const scoredTileCount = matchedCells.filter(
-      ({ row, column }) => !isEnergyBomb(board[row][column]),
+      ({ row, column }) => isEquipmentTile(board[row][column], equipmentCount),
     ).length;
 
     // The caller highlights and animates these cells before removal happens.
@@ -119,12 +168,16 @@ export function* resolveCascadeSteps(
       matchedCells,
       matchedGroupCells: allMatchedCells,
       createdBombs,
-      detonatedBombs: explosion.detonatedBombs,
-      explosionCells: explosion.cells,
+      createdLightnings,
+      detonatedBombs: specialEffects.detonatedBombs,
+      triggeredLightnings: specialEffects.triggeredLightnings,
+      lightningBeams: specialEffects.beams,
+      explosionCells: specialEffects.cells,
       scoredTileCount,
       damagedBarriers: barrierDamage.damagedCells,
       destroyedBarriers: barrierDamage.destroyedCells,
-      powerfulMatch: matches.length > 1 || allMatchedCells.length >= 4 || explosion.detonatedBombs.length > 0,
+      powerfulMatch: matches.length > 1 || allMatchedCells.length >= 4 ||
+        specialEffects.detonatedBombs.length > 0 || specialEffects.triggeredLightnings.length > 0,
       pointsPerTile,
       pointsEarned: scoredTileCount * pointsPerTile,
     };

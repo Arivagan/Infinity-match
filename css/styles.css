@@ -120,6 +120,11 @@ h1 em { color: #9b9eff; font-style: normal; text-shadow: 0 0 24px rgba(139, 125,
 .tile.is-matched { z-index: 2; border-color: rgba(255, 224, 132, 0.98); animation: match-pulse 520ms ease-in-out infinite alternate; }
 .tile.is-energy-bomb { border-color: rgba(135, 215, 255, 0.88); background: radial-gradient(circle, rgba(88, 74, 176, 0.48), rgba(20, 27, 66, 0.96) 70%); box-shadow: inset 0 0 14px rgba(125, 106, 255, 0.3), 0 0 14px rgba(73, 166, 255, 0.36); }
 .tile.is-energy-bomb::before { opacity: 0.95; background: radial-gradient(circle, rgba(127, 229, 255, 0.32), rgba(152, 99, 255, 0.16) 42%, transparent 72%); }
+.tile.is-lightning-tile { border-color: rgba(143, 221, 255, 0.9); background: radial-gradient(circle, rgba(87, 92, 204, 0.42), rgba(18, 29, 69, 0.96) 72%); box-shadow: inset 0 0 13px rgba(120, 119, 255, 0.3), 0 0 15px rgba(70, 180, 255, 0.38); }
+.tile.is-lightning-tile::before { opacity: 0.95; background: radial-gradient(circle, rgba(124, 229, 255, 0.33), rgba(142, 109, 255, 0.19) 45%, transparent 74%); }
+.lightning-tile-bolt { position: relative; display: block; width: 42%; height: 68%; background: linear-gradient(145deg, #f1ffff 0%, #72e3ff 40%, #9d83ff 100%); clip-path: polygon(54% 0, 100% 0, 68% 38%, 94% 38%, 24% 100%, 43% 55%, 10% 55%); filter: drop-shadow(0 0 5px #72dfff) drop-shadow(0 0 10px #9f83ff); animation: lightning-tile-pulse 1.05s ease-in-out infinite alternate; }
+.tile.is-lightning-horizontal .lightning-tile-bolt { transform: rotate(90deg); }
+.tile.is-clearing.is-lightning-tile .lightning-tile-bolt { animation: tile-icon-clear 240ms ease-in both; }
 .energy-bomb-orb { position: relative; display: block; width: 68%; aspect-ratio: 1; border: 2px solid rgba(163, 229, 255, 0.95); border-radius: 50%; background: radial-gradient(circle, #f7ffff 0 7%, #9aeaff 10% 18%, #7185ff 21% 39%, #714be0 43% 57%, rgba(20, 39, 90, 0.96) 61% 72%, transparent 75%); box-shadow: inset 0 0 8px rgba(226, 247, 255, 0.8), 0 0 7px rgba(100, 202, 255, 0.85), 0 0 17px rgba(143, 90, 255, 0.66); animation: energy-bomb-pulse 1.25s ease-in-out infinite alternate; }
 .energy-bomb-orb::before { position: absolute; inset: -13%; border: 1px solid rgba(154, 189, 255, 0.68); border-radius: 50%; content: ""; box-shadow: 0 0 7px rgba(112, 173, 255, 0.58); }
 .energy-bomb-orb::after { position: absolute; inset: 38%; border-radius: 50%; background: #f5ffff; content: ""; box-shadow: 0 0 8px 3px rgba(169, 242, 255, 0.95); }
@@ -143,6 +148,7 @@ h1 em { color: #9b9eff; font-style: normal; text-shadow: 0 0 24px rgba(139, 125,
 @keyframes tile-arrive { from { opacity: 0; transform: scale(0.86); } to { opacity: 1; transform: scale(1); } }
 @keyframes match-pulse { from { transform: scale(1); box-shadow: inset 0 0 12px rgba(103, 213, 255, 0.22), 0 0 10px rgba(90, 205, 255, 0.32); } to { transform: scale(1.045); box-shadow: inset 0 0 18px rgba(141, 233, 255, 0.3), 0 0 22px rgba(255, 209, 105, 0.58); } }
 @keyframes energy-bomb-pulse { from { transform: scale(0.94); filter: brightness(0.9); } to { transform: scale(1.04); filter: brightness(1.2); } }
+@keyframes lightning-tile-pulse { from { filter: brightness(0.92) drop-shadow(0 0 4px #72dfff); } to { filter: brightness(1.28) drop-shadow(0 0 8px #72dfff) drop-shadow(0 0 13px #9f83ff); } }
 @keyframes tile-swap-in { from { transform: translate(var(--swap-from-x), var(--swap-from-y)) scale(0.94); } to { transform: translate(0, 0) scale(1); } }
 @keyframes tile-clear { to { opacity: 0; transform: scale(0.28) rotate(8deg); filter: brightness(2); } }
 @keyframes tile-icon-clear { to { opacity: 0; transform: scale(0.5); filter: brightness(2.5); } }
@@ -438,6 +444,10 @@ h1 { font-size: clamp(2rem, 4vw, 3.25rem); }
 .effect-screen-glow { position: absolute; inset: 0; opacity: 0; animation: effect-screen-flash 440ms ease-out both; }
 .effect-screen-glow.is-match-glow { background: radial-gradient(ellipse at center, rgba(93, 198, 255, 0.23), rgba(125, 88, 255, 0.09) 36%, transparent 72%); }
 .effect-screen-glow.is-energy-bomb-glow { animation-duration: 520ms; background: radial-gradient(ellipse at center, rgba(95, 218, 255, 0.31), rgba(141, 91, 255, 0.15) 28%, transparent 68%); }
+.effect-screen-glow.is-lightning-glow { animation-duration: 460ms; background: radial-gradient(ellipse at center, rgba(96, 223, 255, 0.25), rgba(130, 105, 255, 0.13) 34%, transparent 72%); }
+.effect-lightning-beam { position: absolute; z-index: 1; height: 13px; transform: translate(-50%, -50%); transform-origin: center; clip-path: polygon(0 40%, 42% 40%, 46% 0, 53% 43%, 100% 43%, 100% 60%, 52% 60%, 48% 100%, 43% 57%, 0 57%); background: linear-gradient(90deg, rgba(200, 249, 255, 0.72), #8cecff 32%, #eafcff 52%, #a98dff 82%, rgba(141, 109, 255, 0.72)); filter: drop-shadow(0 0 5px #77dcff) drop-shadow(0 0 10px #9c83ff); animation: lightning-beam-flash 390ms steps(2, end) both; }
+.effect-lightning-beam.is-vertical { transform: translate(-50%, -50%) rotate(90deg); }
+.effect-lightning-impact { position: absolute; width: 16px; height: 16px; margin: -8px; border: 1px solid rgba(224, 250, 255, 0.96); border-radius: 50%; background: rgba(93, 215, 255, 0.5); box-shadow: 0 0 8px 3px rgba(99, 211, 255, 0.75), 0 0 18px rgba(157, 123, 255, 0.66); animation: lightning-impact-flash 340ms ease-out both; }
 .effect-lightning { position: absolute; height: 5px; transform-origin: left center; clip-path: polygon(0 38%, 34% 38%, 41% 0, 50% 66%, 60% 30%, 100% 45%, 60% 58%, 51% 100%, 41% 52%); background: linear-gradient(90deg, #b9f8ff, #72caff 45%, #c4a1ff); filter: drop-shadow(0 0 5px #69dbff); animation: effect-lightning-flash 380ms steps(2, end) both; }
 .effect-fall-trail { position: absolute; width: 3px; height: var(--trail-length); margin-left: -1px; border-radius: 50%; background: linear-gradient(to bottom, transparent, rgba(116, 211, 255, 0.9), rgba(181, 139, 255, 0.18)); box-shadow: 0 0 8px rgba(103, 203, 255, 0.65); transform-origin: top center; animation: effect-fall-trail 320ms ease-out var(--trail-delay) both; }
 .effect-spawn-pulse { position: absolute; width: 14px; height: 14px; border: 1px solid rgba(123, 229, 255, 0.9); border-radius: 50%; box-shadow: 0 0 14px rgba(86, 213, 255, 0.65); animation: effect-spawn-pulse 420ms ease-out var(--spawn-delay) both; }
@@ -460,6 +470,8 @@ h1 { font-size: clamp(2rem, 4vw, 3.25rem); }
 @keyframes effect-particle-burst { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.35); } 16% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--particle-x)), calc(-50% + var(--particle-y))) scale(0.08); } }
 @keyframes effect-ring-burst { 0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.3); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(5.2); } }
 @keyframes energy-bomb-ring-burst { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.28) rotate(-8deg); } 18% { opacity: 0.98; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.22) rotate(12deg); } }
+@keyframes lightning-beam-flash { 0% { opacity: 0; scale: 0.84 0.55; } 25% { opacity: 1; scale: 1 1; } 75% { opacity: 0.92; } 100% { opacity: 0; scale: 1.02 0.75; } }
+@keyframes lightning-impact-flash { 0% { opacity: 0; transform: scale(0.25); } 24% { opacity: 1; transform: scale(1.25); } 100% { opacity: 0; transform: scale(1.9); } }
 @keyframes effect-screen-flash { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes effect-lightning-flash { 0% { opacity: 0; scale: 0.65 1; } 45% { opacity: 1; scale: 1 1; } 100% { opacity: 0; scale: 1.05 1; } }
 @keyframes effect-fall-trail { 0% { opacity: 0; scale: 1 0.35; } 28% { opacity: 0.95; scale: 1 1; } 100% { opacity: 0; scale: 0.5 1; } }
@@ -472,6 +484,7 @@ h1 { font-size: clamp(2rem, 4vw, 3.25rem); }
 
 @media (prefers-reduced-motion: reduce) {
   .effect-layer { display: none; }
+  .lightning-tile-bolt { animation: none; filter: drop-shadow(0 0 5px #72dfff); }
   .result-overlay.is-level-complete::before, .result-overlay.is-game-over::before { animation: none; opacity: 0.35; }
   .result-overlay.is-level-complete #result-next, .result-overlay.is-game-over #result-retry { animation: none; }
 }

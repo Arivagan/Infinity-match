@@ -1,6 +1,7 @@
 // Drawing functions only: this file turns game data into visible page elements.
 import { getChallengeProgress } from "./challenge-progress.js";
 import { ENERGY_BOMB, isEnergyBomb } from "./energy-bomb.js";
+import { getLightningDirection, isLightningTile } from "./lightning.js";
 
 /** Draw the board and apply optional selection, match, and swap-animation states. */
 export function renderGameBoard(boardElement, board, equipment, options = {}) {
@@ -21,6 +22,8 @@ export function renderGameBoard(boardElement, board, equipment, options = {}) {
   board.forEach((row, rowIndex) => {
     row.forEach((equipmentIndex, columnIndex) => {
       const isBomb = isEnergyBomb(equipmentIndex);
+      const isLightning = isLightningTile(equipmentIndex);
+      const lightningDirection = getLightningDirection(equipmentIndex);
       const item = typeof equipmentIndex === "number" ? equipment[equipmentIndex] : null;
       const tile = document.createElement("button");
       const cellKey = `${rowIndex},${columnIndex}`;
@@ -75,6 +78,8 @@ export function renderGameBoard(boardElement, board, equipment, options = {}) {
 
       tile.setAttribute("aria-label", isBomb
         ? `Energy Bomb, row ${rowIndex + 1}, column ${columnIndex + 1}${isMarkedTarget ? ", marked target" : ""}, swap with adjacent equipment to detonate a 3 by 3 blast`
+        : isLightning
+          ? `${lightningDirection} Lightning tile, row ${rowIndex + 1}, column ${columnIndex + 1}${isMarkedTarget ? ", marked target" : ""}, swap with adjacent equipment to clear its ${lightningDirection === "horizontal" ? "row" : "column"}`
         : item
           ? `${item.name}, row ${rowIndex + 1}, column ${columnIndex + 1}${isMarkedTarget ? ", marked target" : ""}`
           : `Empty cell, row ${rowIndex + 1}, column ${columnIndex + 1}`);
@@ -85,6 +90,9 @@ export function renderGameBoard(boardElement, board, equipment, options = {}) {
       } else if (isBomb) {
         tile.dataset.specialTile = ENERGY_BOMB;
         tile.classList.add("is-energy-bomb");
+      } else if (isLightning) {
+        tile.dataset.specialTile = equipmentIndex;
+        tile.classList.add("is-lightning-tile", `is-lightning-${lightningDirection}`);
       } else {
         tile.classList.add("is-empty");
       }
@@ -117,6 +125,11 @@ export function renderGameBoard(boardElement, board, equipment, options = {}) {
         orb.className = "energy-bomb-orb";
         orb.setAttribute("aria-hidden", "true");
         tile.append(orb);
+      } else if (isLightning) {
+        const bolt = document.createElement("span");
+        bolt.className = "lightning-tile-bolt";
+        bolt.setAttribute("aria-hidden", "true");
+        tile.append(bolt);
       }
 
       cells.append(tile);
